@@ -1,8 +1,9 @@
 import { escape } from './markup'
 import { nextReveals } from './reveal-order'
+import { maxRoundPoints, pointsFromDistance } from './scoring'
 import type { State } from './protocol'
 
-const greens = ['#9ed0aa', '#b0d9b8', '#c2e1c7', '#d2e8d5', '#e3efe2', '#f1f7f0', '#fff']
+const gapColors = ['#9bd0a7', '#bfd68d', '#e3d581', '#f0be7b', '#efa384', '#e98c83', '#dc767a']
 
 function boardMarkup(name: string, master: boolean) {
   return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${escape(name)}">
@@ -55,7 +56,7 @@ export class RoundBoards {
         const front = card.querySelector<HTMLElement>('.card-front')!
         const master = id === state.master
         const gap = Math.abs(positions[id] - masterPosition)
-        front.style.backgroundColor = greens[master ? bestGap : gap]
+        front.style.backgroundColor = gapColors[master ? bestGap : gap]
         front.innerHTML = `<span>${escape(word)}</span>${master ? '' :
           `<span class="difference" aria-hidden="true">${gap}</span><span class="sr">Scarto di ${gap} ${gap === 1 ? 'posizione' : 'posizioni'}</span>`}`
         front.removeAttribute('aria-hidden')
@@ -73,7 +74,7 @@ export class RoundBoards {
     }
     for (const result of state.results) {
       this.columns.get(result.id)!.querySelector('small')!.textContent =
-        (result.id === state.master ? 'Master · ' : '') + 'Distanza ' + result.distance
+        (result.id === state.master ? 'Master · ' : '') + `${pointsFromDistance(result.distance)} / ${maxRoundPoints} punti`
     }
   }
 }

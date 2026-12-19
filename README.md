@@ -4,9 +4,9 @@
 
 Trascina le sette parole verso il polo a cui le associ di più. Da tastiera, porta il focus su una carta e spostala con ↑ e ↓. Puoi anche prenderla con Spazio, muoverla e rilasciarla con Spazio o annullare con Esc. Quando tutti hanno confermato, il Master sceglie se iniziare dalla carta in alto o da quella in basso, poi alterna gli estremi fino al centro. La stessa parola si scopre nelle plance di tutti. Tra una rivelazione e l’altra, raccontatevi a voce perché avete scelto quelle posizioni, a partire dal Master.
 
-Il numero sulla carta indica lo scarto in posizioni. Il verde è più intenso quando lo scarto è minore. Sulla carta del Master il verde corrisponde allo scarto più piccolo tra gli altri giocatori. Se le plance sono più larghe dello schermo, scorri in orizzontale per vedere gli altri giocatori. La plancia del Master resta visibile.
+Il numero sulla carta indica lo scarto in posizioni. Il colore va dal verde per una posizione identica al rosso per lo scarto massimo. Per ogni parola, il Master usa il colore dello scarto più piccolo tra gli altri giocatori. Se le plance sono più larghe dello schermo, scorri in orizzontale per vedere gli altri giocatori. La plancia del Master resta visibile.
 
-La Distanza è la somma degli scarti assoluti delle sette posizioni rispetto al Master del turno, da 0 a 24. Il Master riceve la Distanza più bassa degli altri. Il ruolo passa al giocatore successivo in ordine di ingresso. Vince il totale minore. In due il punteggio è comune.
+La Distanza è la somma degli scarti assoluti delle sette posizioni rispetto al Master del turno, da 0 a 24. Il punteggio del turno è 24 meno la Distanza. Con 24 punti gli ordini coincidono. Il Master riceve il punteggio più alto tra quelli degli altri giocatori. Il ruolo passa al giocatore successivo in ordine di ingresso. Vince chi accumula più punti. In due il punteggio è comune.
 
 ## Installazione
 

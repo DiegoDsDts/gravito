@@ -2,6 +2,7 @@ export interface Player {
   id: string
   name: string
   online: boolean
+  // Sum of distances in completed turns, also used in saved rooms.
   total: number
   ready: boolean
 }

@@ -95,7 +95,7 @@ for (const count of [2,3,4]) {
       }
       for (const page of pages) {
         await expect(page.locator('.is-revealed')).toHaveCount(count * 7)
-        await expect(page.locator('.is-master small')).toHaveText('Master · Distanza ' + (turn === 0 || count===2 ? 12 : 0))
+        await expect(page.locator('.is-master small')).toHaveText('Master · ' + (turn === 0 || count===2 ? 12 : 24) + ' / 24 punti')
         const players = page.locator('.reveal-board:not(.is-master)')
         for (const [i, name] of names.slice(0, count).entries()) {
           if (i === turn) continue
@@ -106,6 +106,13 @@ for (const count of [2,3,4]) {
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
       if (turn+1<count) await host.getByText('Prossimo turno').click()
+    }
+    if (count === 2) {
+      await expect(host.locator('#review-title')).toHaveText('Punteggio totale · 24')
+    } else {
+      await expect(host.locator('#review-title')).toHaveText('Parità · ' + names.slice(1, count).join(', '))
+      const totals = Array(count - 1).fill(String(12 + 24 * (count - 1))).concat(String(12 * count))
+      await expect(host.locator('#round-summary .person b')).toHaveText(totals)
     }
     await host.getByText('Torna alla stanza').click()
     for (const page of pages) await expect(page.locator('#copy')).toBeVisible()
@@ -154,7 +161,7 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
   await expect(guest.locator('.is-revealed')).toHaveCount(14)
-  const scores = ['Master · Distanza 10','Distanza 10']
+  const scores = ['Master · 14 / 24 punti','14 / 24 punti']
   await expect(host.locator('.board-player small')).toHaveText(scores)
   await host.reload()
   await expect(host.locator('.board-player small')).toHaveText(scores)

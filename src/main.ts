@@ -2,6 +2,7 @@ import './style.css'
 import { Room } from './network'
 import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
+import { pointsFromDistance } from './scoring'
 import { escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
@@ -246,14 +247,15 @@ function roundReview(s: State, me: string) {
   if (s.phase !== 'results') return
 
   const end = s.turn === s.rounds
-  const ranking = [...s.players].sort((a, b) => a.total - b.total)
-  const winners = ranking.filter(p => p.total === ranking[0].total)
-  const outcome = s.players.length === 2 ? 'Distanza totale · ' + ranking[0].total :
+  const ranking = s.players.map(p => ({ name: p.name, points: pointsFromDistance(p.total, s.turn) }))
+    .sort((a, b) => b.points - a.points)
+  const winners = ranking.filter(p => p.points === ranking[0].points)
+  const outcome = s.players.length === 2 ? 'Punteggio totale · ' + ranking[0].points :
     (winners.length > 1 ? 'Parità · ' : 'Vince ') + winners.map(p => escape(p.name)).join(', ')
   $('#review-title').innerHTML = end ? outcome : 'Risultati del turno'
   $('#round-summary').innerHTML = `<div class="panel">
-    <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Distanza totale</small></div>
-    ${ranking.map(p => `<div class="person row"><span>${escape(p.name)}</span><b>${p.total}</b></div>`).join('')}
+    <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Punti totali</small></div>
+    ${ranking.map(p => `<div class="person row"><span>${escape(p.name)}</span><b>${p.points}</b></div>`).join('')}
     ${room!.hosting ? `<button class="primary" ${!end && s.players.some(p => !p.online) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
       : '<p class="muted">In attesa dell’host…</p>'}
   </div>`

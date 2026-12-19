@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { distance, Game } from '../src/engine'
 import { isRequest } from '../src/protocol'
 import { nextReveals } from '../src/reveal-order'
+import { pointsFromDistance } from '../src/scoring'
 
 const words = [...'abcdefg']
 const deck = { words, pairs: [['A', 'B'] as [string, string]] }
@@ -38,7 +39,8 @@ test('Tutte le 5040 permutazioni hanno Distanza simmetrica fra 0 e 24', () => {
   assert.equal(scores.length, 5040)
   assert.equal(scores.filter(s => !s).length, 1)
   assert.equal(Math.max(...scores), 24)
-  assert.equal(distance(words, [...words].reverse()), 24)
+  assert.equal(pointsFromDistance(distance(words, [...words].reverse())), 0)
+  assert.equal(pointsFromDistance(distance(words, words)), 24)
 })
 
 test('Rotazione, totale, conferme duplicate e riservatezza', () => {
@@ -85,20 +87,20 @@ test('Rotazione, totale, conferme duplicate e riservatezza', () => {
     assert.equal(game.reveal(a, state.roundId, 3, 6), false)
     assert.deepEqual([a,b,c].map(id => state.results.find(r => r.id === id)?.distance), [2,24,2])
     game.submit(c, state.roundId, words)
-    assert.equal(players.reduce((sum,p) => sum + p.total, 0), 28 * (turn + 1))
+    assert.equal(players.reduce((sum,p) => sum + pointsFromDistance(p.total, turn + 1), 0), 44 * (turn + 1))
   }
   game.reset()
   assert.ok(game.state.players.every(p => !p.total))
 })
 
-test('Due giocatori condividono la Distanza', () => {
+test('Due giocatori condividono il punteggio', () => {
   const game = new Game('A', deck)
   game.join('B')
   game.next()
   game.state.players.forEach((p,i) => game.submit(p.id, game.state.roundId, i ? [...words].reverse() : words))
   const { master, roundId } = game.state
   for (const [step, position] of [0,6,1,5,2,4,3].entries()) game.reveal(master, roundId, position, step)
-  assert.deepEqual(game.state.players.map(p => p.total), [24,24])
+  assert.deepEqual(game.state.players.map(p => pointsFromDistance(p.total)), [0,0])
   assert.throws(() => game.join('C'))
   assert.ok(!isRequest({ type:'next' }))
 })

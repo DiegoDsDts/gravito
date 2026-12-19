@@ -78,7 +78,7 @@ await check('PeerJS Cloud', async (context, host) => {
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
   for (const client of [guest,host]) {
-    await expect(client.locator('main h2')).toHaveText('Distanza totale · 2')
+    await expect(client.locator('main h2')).toHaveText('Punteggio totale · 22')
   }
   await guest.close()
 })
