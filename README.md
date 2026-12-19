@@ -35,10 +35,10 @@ La build controlla i tipi, genera `dist/` e include il service worker. In antepr
 
 ## Struttura
 
-- `src/data/` contiene i CSV originali (250 parole, 100 coppie). Ogni turno estrae due poli secondo la modalità scelta e sette parole distinte, escludendo i poli estratti. Le estrazioni di turni diversi sono indipendenti.
+- `src/data/` contiene i CSV con le parole e le coppie di poli. Ogni turno estrae due poli secondo la modalità scelta e sette parole distinte, escludendo i poli estratti. Le estrazioni di turni diversi sono indipendenti.
 - `src/engine.ts` gestisce fasi, estrazioni, conferme, punteggi e rotazione. Conserva gli ordini separatamente dallo stato pubblico e trasmette solo la posizione delle parole già scoperte fino al riepilogo finale.
 - `src/protocol.ts` definisce i messaggi e valida le richieste. `src/network.ts` collega ciascun ospite al solo host con PeerJS, gestisce codici, ritentativi e sincronizzazione. L’host è il primo Master e rimane il solo responsabile dello stato anche quando il ruolo passa ad altri.
-- `src/main.ts`, `src/style.css` e `src/sort.ts` implementano le schermate, il layout e il riordino con Pointer Events, cattura del puntatore e trasformazioni CSS.
+- `src/main.ts`, `src/style.css`, `src/sort.ts` e `src/round-boards.ts` gestiscono schermate, riordino e plance della rivelazione.
 - `scripts/cache.mjs` calcola una versione dai contenuti della build e di `src/sw.js`. Il worker aggiorna la cache completa, inclusi i mazzi incorporati nel bundle, ed elimina le versioni precedenti. Una partita già aperta prosegue con il codice caricato. Riapri dopo l’aggiornamento per usare la nuova versione.
 
 ## Pubblicazione
