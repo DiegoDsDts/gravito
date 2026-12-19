@@ -58,7 +58,7 @@ export class RoundBoards {
         const gap = Math.abs(positions[id] - masterPosition)
         front.style.backgroundColor = gapColors[master ? bestGap : gap]
         front.innerHTML = `<span>${escape(word)}</span>${master ? '' :
-          `<span class="difference" aria-hidden="true">${gap}</span><span class="sr">Scarto di ${gap} ${gap === 1 ? 'posizione' : 'posizioni'}</span>`}`
+          `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? 'Nessun punto perso' : `${gap} ${gap === 1 ? 'punto perso' : 'punti persi'}`}</span>`}`
         front.removeAttribute('aria-hidden')
         card.querySelector('.card-back')!.setAttribute('aria-hidden', 'true')
         card.classList.add('is-revealed')

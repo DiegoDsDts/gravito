@@ -222,18 +222,22 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
 }
 .card-front {
   transform: rotateX(180deg);
-  gap: 4px;
   background: var(--card);
   overflow-wrap: anywhere;
   font: clamp(14px, 3.9vw, 18px)/1.1 var(--serif);
 }
 .card-front > span:first-child { min-width: 0 }
+.card-front:has(.difference) { padding-inline: 25px }
 .difference {
-  flex: 0 0 21px;
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 18px;
   border-radius: 50%;
-  background: #34372d;
-  color: white;
-  font: bold 12px/21px Arial, sans-serif;
+  background: rgb(255 255 255 / 28%);
+  color: #242321b8;
+  font: 600 10px/18px Arial, sans-serif;
   text-align: center;
 }
 .reveal-action {

@@ -100,8 +100,8 @@ for (const count of [2,3,4]) {
         for (const [i, name] of names.slice(0, count).entries()) {
           if (i === turn) continue
           const player = players.filter({ has: page.getByText(name, { exact: true }) }).first()
-          const gaps = (await player.locator('.difference').allTextContents()).map(Number)
-          expect(gaps.reduce((sum, gap) => sum + gap, 0)).toBe(turn === 0 || i === 0 ? 12 : 0)
+          const deductions = (await player.locator('.difference').allTextContents()).map(Number)
+          expect(deductions.reduce((sum, deduction) => sum + deduction, 0)).toBe(turn === 0 || i === 0 ? -12 : 0)
         }
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
