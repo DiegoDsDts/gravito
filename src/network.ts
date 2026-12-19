@@ -1,6 +1,7 @@
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
 import { Game } from './engine'
 import { deck } from './data'
+import { saveRoom, type SavedRoom } from './session'
 import { isRequest, type Reply, type Request, type State } from './protocol'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -41,10 +42,18 @@ export class Room {
   private attempts = 0
   private connected = false
   private token: string
+  private recovering: boolean
+  private restoringHost: boolean
 
-  constructor(private name: string, code: string, private events: Events) {
+  constructor(private name: string, code: string, private events: Events, saved?: SavedRoom) {
     this.code = code || randomCode()
-    if (!code) this.game = new Game(name, deck)
+    this.recovering = !!saved
+    this.restoringHost = !!saved?.host
+    if (!code || saved?.host) {
+      this.game = new Game(name, deck, saved?.host?.game)
+      this.identities = new Map(saved?.host?.identities)
+      this.game.state.players.forEach((p, index) => { p.online = index === 0 })
+    }
     const key = 'gravito:' + this.code
     this.token = sessionStorage.getItem(key) || crypto.randomUUID()
     if (code) sessionStorage.setItem(key, this.token)
@@ -73,8 +82,8 @@ export class Room {
     })
     peer.on('error', error => {
       if (peer !== this.peer) return
-      if (this.hosting && error.type === 'unavailable-id' && !this.connected && this.attempts < 5) {
-        this.stop()
+      if (this.hosting && !this.restoringHost && error.type === 'unavailable-id' && !this.connected && this.attempts < 5) {
+        this.disconnect()
         this.code = randomCode()
         this.open()
       } else if (!this.connected) {
@@ -92,6 +101,7 @@ export class Room {
   private ready() {
     clearTimeout(this.retry)
     this.attempts = 0
+    this.recovering = false
     this.connected = true
     this.events.notice('')
     clearInterval(this.timer)
@@ -116,9 +126,14 @@ export class Room {
       if (this.upstream !== link) return
       link.lastSeen = Date.now()
       const msg = data as Reply
-      if (msg.type === 'error') this.events.failed(msg.message)
+      if (msg.type === 'error') {
+        this.disconnect()
+        this.events.failed(msg.message)
+        return
+      }
       if (msg.type === 'state') {
         if (!this.connected) this.ready()
+        saveRoom({ name: this.name, code: this.code })
         this.events.update(msg.state, msg.me)
       }
     })
@@ -131,14 +146,13 @@ export class Room {
 
   private lost(reason: string) {
     const reconnecting = this.connected || !!this.upstream?.connection.open || this.recovering
-    this.stop()
-    if (reconnecting && !this.game && this.attempts < 5) {
+    this.disconnect()
+    if (reconnecting && (!this.game || this.restoringHost) && this.attempts < 5) {
       this.recovering = true
       this.events.notice('Connessione interrotta. Riconnessione in corso…')
       this.retry = window.setTimeout(() => this.open(), 2000)
     } else this.events.failed(reason)
   }
-  private recovering = false
 
   private accept(connection: DataConnection) {
     const game = this.game!
@@ -193,7 +207,12 @@ export class Room {
   }
 
   private broadcast() {
-    const state = this.game!.state
+    const game = this.game!
+    const state = game.state
+    for (const [token, id] of this.identities) {
+      if (!state.players.some(p => p.id === id)) this.identities.delete(token)
+    }
+    saveRoom({ name: this.name, code: this.code, host: { game: game.snapshot(), identities: [...this.identities] } })
     for (const [me, link] of this.links) send(link.connection, { type: 'state', me, state })
     this.events.update(state, state.players[0].id)
   }
@@ -219,10 +238,10 @@ export class Room {
 
   leave() {
     if (this.upstream) send(this.upstream.connection, { type: 'leave' })
-    this.stop()
+    this.disconnect()
   }
 
-  private stop() {
+  disconnect() {
     clearInterval(this.timer)
     clearTimeout(this.retry)
     this.connected = false

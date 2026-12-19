@@ -18,12 +18,22 @@ function lobby(players: Player[], rounds: number): State {
     poles: ['', ''], words: [], results: [] }
 }
 
+export interface GameSnapshot {
+  state: State
+  orders: [string, string[]][]
+}
+
 export class Game {
   state: State
-  private orders = new Map<string, string[]>()
+  private orders: Map<string, string[]>
 
-  constructor(name: string, private deck: Deck) {
-    this.state = lobby([player(name)], 5)
+  constructor(name: string, private deck: Deck, saved?: GameSnapshot) {
+    this.state = saved?.state ?? lobby([player(name)], 5)
+    this.orders = new Map(saved?.orders)
+  }
+
+  snapshot(): GameSnapshot {
+    return { state: this.state, orders: [...this.orders] }
   }
 
   join(name: string) {

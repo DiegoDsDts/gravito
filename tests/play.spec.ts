@@ -68,11 +68,20 @@ for (const count of [2,3,4]) {
         expect(messages.filter(m => JSON.parse(m).state?.phase !== 'results').join('')).not.toContain('"order":')
         await page.getByText('Conferma ordine').click()
       }
-      for (const page of pages) {
-        await expect(page.locator('.column')).toHaveCount(count)
-        const scores = await page.locator('.column small').allTextContents()
-        expect(scores[0]).toBe('Master · Distanza ' + (turn === 0 || count===2 ? 12 : 0))
-        expect(await page.locator('.cell').allTextContents()).toEqual(await host.locator('.cell').allTextContents())
+      for (const [i, page] of pages.entries()) {
+        await expect(page.locator('.connections path')).toHaveCount(7)
+        const scores = await page.locator('.comparison-name small').allTextContents()
+        expect(scores[1]).toBe('Master · Distanza ' + (turn === 0 || count===2 ? 12 : 0))
+        const compared = turn === i ? (turn === 0 ? 1 : 0) : i
+        const hasMoved = turn === 0 || compared === 0
+        expect(scores[0]).toBe('Distanza ' + (hasMoved ? 12 : 0))
+        const gaps = (await page.locator('.difference').allTextContents()).map(Number)
+        expect(gaps.reduce((sum, gap) => sum + gap, 0)).toBe(hasMoved ? 12 : 0)
+        expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+      }
+      if (count > 2 && turn === 0) {
+        await host.locator('#compare-player').selectOption({ label: names[2] })
+        await expect(host.locator('.comparison-name').first()).toContainText(names[2])
       }
       if (turn+1<count) await host.getByText('Prossimo turno').click()
     }
@@ -87,17 +96,21 @@ test('Codice inesistente', async ({browser}) => {
   await expect(page.locator('#notice')).toContainText('Stanza non trovata')
 })
 
-test('Rientro dopo ricarica, mouse e tastiera', async ({browser}) => {
+test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({browser}) => {
   const host = await enter(browser,'Ada')
   const code = await host.locator('#copy b').innerText()
   const guest = await enter(browser,'Bruno',code)
   await host.getByText('Inizia partita').click()
+  await expect(guest.locator('#room-code')).toHaveText(code)
+  await expect(guest.locator('html')).toHaveCSS('overscroll-behavior-y', 'none')
+  const guestCard = guest.locator('#cards button').first()
+  await guestCard.press('ArrowDown')
+  const guestLabel = await guestCard.getAttribute('aria-label')
+  await guest.reload()
+  await expect(guest.getByRole('button', { name: guestLabel! })).toBeVisible()
   await guest.getByText('Conferma ordine').click()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await guest.reload()
-  await guest.locator('#join').click()
-  await guest.locator('#code').fill(code)
-  await guest.locator('main .primary').click()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await host.emulateMedia({ reducedMotion:'reduce' })
   const card = host.locator('#cards button').first()
@@ -105,8 +118,37 @@ test('Rientro dopo ricarica, mouse e tastiera', async ({browser}) => {
   await expect(card.locator('span')).toHaveText('2')
   await card.dragTo(host.locator('#cards button').last())
   await expect(card.locator('span')).toHaveText('7')
+  const hostLabel = await card.getAttribute('aria-label')
+  await host.reload()
+  await expect(host.locator('#room-code')).toHaveText(code)
+  await expect(host.getByRole('button', { name: hostLabel! })).toBeVisible()
+  await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await host.getByText('Conferma ordine').click()
-  await expect(guest.locator('.column')).toHaveCount(2)
+  await expect(guest.locator('.connections path')).toHaveCount(7)
+  const scores = await host.locator('.comparison-name small').allTextContents()
+  expect(scores).toEqual(['Distanza 10', 'Master · Distanza 10'])
+  await host.reload()
+  await expect(host.locator('.comparison-name small')).toHaveText(scores)
+  await expect(guest.locator('.comparison-name small')).toHaveText(scores)
+  await host.locator('#leave').click()
+  await host.locator('#confirm button[value=ok]').click()
+  await host.reload()
+  await expect(host.locator('h1')).toHaveText('Gravito')
+  await guest.close()
+  await host.close()
+})
+
+test('Il tocco fuori chiude i modali senza confermare l’uscita', async ({ browser }) => {
+  const host = await enter(browser,'Ada')
+  await expect(host.locator('#room-code')).not.toBeEmpty()
+  for (const [button, dialog] of [['#help', '#rules'], ['#leave','#confirm']]) {
+    await host.locator(button).tap()
+    await expect(host.locator(dialog)).toBeVisible()
+    await host.touchscreen.tap(2, 2)
+    await expect(host.locator(dialog)).toBeHidden()
+    await expect(host.getByRole('heading', { name: 'Stanza' })).toBeVisible()
+  }
+  await host.close()
 })
 
 test('Manifest, cache e riapertura offline', async () => {

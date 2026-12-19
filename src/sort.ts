@@ -1,6 +1,6 @@
 // Each card keeps its original layout slot. Only compositor transforms change
 // during a drag, so a second move can interrupt an in-flight transition.
-export function sortable(list: HTMLElement, order: string[]) {
+export function sortable(list: HTMLElement, order: string[], changed: () => void) {
   const cards = Array.from(list.querySelectorAll('button'))
   const status = document.querySelector<HTMLElement>('#position')!
   const original = [...order]
@@ -55,6 +55,7 @@ export function sortable(list: HTMLElement, order: string[]) {
     card.classList.remove('held')
     card.setAttribute('aria-pressed', 'false')
     paint()
+    changed()
   }
   cards.forEach(card => {
     card.onpointerdown = event => {
@@ -93,6 +94,7 @@ export function sortable(list: HTMLElement, order: string[]) {
       if (quick) begin(card)
       move(slot + (event.key === 'ArrowUp' ? -1 : 1))
       if (quick) finish()
+      else changed()
     }
     card.onblur = () => { if (active === card && pointer === undefined) finish() }
   })

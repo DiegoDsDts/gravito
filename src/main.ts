@@ -1,11 +1,13 @@
 import './style.css'
 import { Room } from './network'
 import { sortable } from './sort'
+import { compareOrders } from './comparison'
+import { escape } from './markup'
+import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const main = $('main')
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const logo = '<img src="' + import.meta.env.BASE_URL + 'logo.svg" alt="">'
 const offline = 'Sei offline. Per giocare con gli altri serve una connessione a Internet.'
 let room: Room | undefined
@@ -28,18 +30,21 @@ function show(html: string) {
 function header() {
   $('#brand').innerHTML = room ? logo + 'Gravito' :
     '<span class="status">' + (navigator.onLine ? 'Online' : 'Offline') + '</span>'
+  const copy = $('#room-code')
+  copy.hidden = !room
+  copy.textContent = room?.code ?? ''
   $('#leave').hidden = !room
+  document.documentElement.classList.toggle('in-room', !!room)
 }
 
 function home(error = '', joining = false) {
-  room?.leave()
+  room?.disconnect()
   room = undefined
   boardId = ''
   header()
   message(error)
   show(`<section class="home">
     <div class="identity">${logo}<h1>Gravito</h1></div>
-    <p class="intro">Sette parole, due poli. Quanto siete in sintonia?</p>
     <form id="enter">
       <label for="name">Il tuo nome</label>
       <input id="name" maxlength="18" autocomplete="nickname" placeholder="Inserisci il tuo nome" value="${escape(displayName)}" required>
@@ -70,14 +75,55 @@ function home(error = '', joining = false) {
     displayName = name.value.trim()
     sessionStorage.setItem('name', displayName)
     if (!joining) code = ''
-    room = new Room(displayName, code, {
-      notice: message, update: render, failed: reason => home(reason, joining)
-    })
-    message('')
-    header()
-    show('<section><h2>Connessione in corso…</h2><button class="back">Annulla</button></section>')
-    $('.back').onclick = () => home('', joining)
-    room.open()
+    connect()
+  }
+}
+
+function connect(saved?: SavedRoom) {
+  room?.disconnect()
+  if (saved) {
+    displayName = saved.name
+    code = saved.code
+  }
+
+  room = new Room(displayName, code, {
+    notice: message, update: render,
+    failed: reason => {
+      const session = savedRoom()
+      if (session) retryRoom(session, reason)
+      else home(reason, !!code)
+    }
+  }, saved)
+  message('')
+  header()
+  if (!navigator.onLine && saved) return retryRoom(saved, '')
+  show('<section><h2>Connessione in corso…</h2><button class="back">Annulla</button></section>')
+  $('.back').onclick = exitRoom
+  room.open()
+}
+
+function retryRoom(saved: SavedRoom, reason: string) {
+  message(reason)
+  show(`<section class="panel"><h2>Rientra nella stanza ${escape(saved.code)}</h2>
+    <button class="primary">Riconnetti</button><button class="back">Esci dalla stanza</button></section>`)
+  $('main .primary').onclick = () => connect(saved)
+  $('.back').onclick = exitRoom
+}
+
+function exitRoom() {
+  room?.leave()
+  forgetRoom()
+  home()
+}
+
+async function copyCode() {
+  if (!room) return
+  try {
+    await navigator.clipboard.writeText(room.code)
+    message('Codice copiato.')
+    setTimeout(() => { if (notice === 'Codice copiato.') message('') }, 1800)
+  } catch {
+    message('Comunica il codice a voce o copialo manualmente.')
   }
 }
 
@@ -110,10 +156,7 @@ function lobby(s: State, me: string) {
     ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>Inizia partita</button>` : ''}
     <p class="muted">${host ? canStart ? '' : 'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
   </section>`)
-  $('#copy').onclick = async () => {
-    try { await navigator.clipboard.writeText(room!.code); message('Codice copiato.'); setTimeout(() => { if (notice === 'Codice copiato.') message('') }, 1800) }
-    catch { message('Comunica il codice a voce o copialo manualmente.') }
-  }
+  $('#copy').onclick = copyCode
   if (host) {
     $('select').onchange = () => room?.configure(+$<HTMLSelectElement>('select').value)
     $('main .primary').onclick = () => room?.next()
@@ -125,7 +168,7 @@ function sorting(s: State, self: Player, master: Player) {
   const fresh = boardId !== s.roundId
   if (fresh) {
     boardId = s.roundId
-    order = [...s.words]
+    order = restoreOrder(s.roundId, s.words)
     pending = false
   }
   if (self.ready) {
@@ -149,13 +192,14 @@ function sorting(s: State, self: Player, master: Player) {
     <button class="primary">Conferma ordine</button>
     <div id="interrupt"></div>
   </section>`)
-  sortable($('#cards'), order)
+  sortable($('#cards'), order, () => saveOrder(s.roundId, order))
   const submit = $<HTMLButtonElement>('main .primary')
   submit.onclick = () => {
     if (pending) return
     pending = true
     submit.disabled = true
     submit.textContent = 'Invio…'
+    saveOrder(boardId, order)
     room?.submit(boardId, [...order])
     setTimeout(() => {
       if (!submit.isConnected) return
@@ -166,42 +210,53 @@ function sorting(s: State, self: Player, master: Player) {
   }
 }
 
-function results(s: State, master: Player) {
+let comparisonRound = ''
+let comparedPlayer = ''
+
+function results(s: State, master: Player, me: string) {
   const end = s.turn === s.rounds
   const ranking = [...s.players].sort((a, b) => a.total - b.total)
   const winners = ranking.filter(p => p.total === ranking[0].total)
   const outcome = s.players.length === 2 ? 'Distanza totale · ' + ranking[0].total :
     (winners.length > 1 ? 'Parità · ' : 'Vince ') + winners.map(p => escape(p.name)).join(', ')
-  const columns = [master, ...s.players.filter(p => p !== master)]
-  const reference = s.results.find(r => r.id === master.id)!.order
+  const others = s.players.filter(p => p !== master)
+  if (comparisonRound !== s.roundId || !others.some(p => p.id === comparedPlayer)) {
+    comparisonRound = s.roundId
+    comparedPlayer = me === master.id ? others[0].id : me
+  }
   show(`<section class="results">
     <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
     <h2>${end ? outcome : 'Risultati del turno'}</h2>
+    ${others.length > 1 ? `<label class="compare-picker">Confronta <select id="compare-player">${others.map(p =>
+      `<option value="${p.id}" ${p.id === comparedPlayer ? 'selected' : ''}>${escape(p.name)}${p.id === me ? ' (tu)' : ''}</option>`).join('')}</select></label>` : ''}
     <div class="pole">${escape(s.poles[0])}</div>
-    <div class="scroll"><div class="compare" style="--count:${columns.length}">
-    ${columns.map(p => {
-      const result = s.results.find(r => r.id === p.id)!
-      return `<div class="column">
-        <b>${escape(p.name)}</b><small>${p === master ? 'Master · ' : ''}Distanza ${result.distance}</small>
-        ${result.order.map((word, i) => `<div class="cell ${p !== master && word === reference[i] ? 'match' : ''}">${escape(word)}</div>`).join('')}
-      </div>`
-    }).join('')}</div></div>
+    <div id="comparison"></div>
     <div class="pole bottom">${escape(s.poles[1])}</div>
-    <p class="muted">In verde le parole nella stessa posizione del Master.</p>
+    <p class="muted">Lo scarto accanto a ogni parola indica quante posizioni la separano dal Master.</p>
     <div class="panel"><div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Distanza totale</small></div>
     ${ranking.map(p => `<div class="person row"><span>${escape(p.name)}</span><b>${p.total}</b></div>`).join('')}
     ${room!.hosting ? `<button class="primary" ${!end && s.players.some(p => !p.online) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
       : '<p class="muted">In attesa dell’host…</p>'}
     <div id="interrupt"></div></div>
   </section>`)
+  const renderComparison = () => {
+    $('#comparison').innerHTML = compareOrders(s, comparedPlayer)
+  }
+  renderComparison()
+  const select = main.querySelector<HTMLSelectElement>('#compare-player')
+  if (select) select.onchange = () => {
+    comparedPlayer = select.value
+    renderComparison()
+  }
   if (room!.hosting) $('main .primary').onclick = () => end ? room?.reset() : room?.next()
 }
 
 function render(state: State, me: string) {
+  if ($('#room-code').textContent !== room?.code) header()
   const master = state.players.find(p => p.id === state.master)!
   if (state.phase === 'lobby') return lobby(state, me)
   if (state.phase === 'sorting') sorting(state, state.players.find(p => p.id === me)!, master)
-  else results(state, master)
+  else results(state, master, me)
   const absent = state.players.filter(p => !p.online)
   const interrupt = $('#interrupt')
   interrupt.innerHTML = absent.length ? `<p>Offline · ${absent.map(p => escape(p.name)).join(', ')}</p>` : ''
@@ -213,12 +268,30 @@ function render(state: State, me: string) {
 
 $('#help').onclick = () => $<HTMLDialogElement>('#rules').showModal()
 $('#leave').onclick = () => confirmAction('Uscire dalla stanza?', room?.hosting ?
-  'Sei l’host. La stanza verrà chiusa per tutti.' : 'Lascerai la partita in corso.', 'Esci', () => home())
-window.onoffline = window.ononline = () => { header(); message(notice) }
-window.onbeforeunload = event => {
-  if (room?.hosting) { event.preventDefault(); event.returnValue = true }
+  'Sei l’host. La stanza verrà chiusa per tutti.' : 'Lascerai la partita in corso.', 'Esci', exitRoom)
+$('#room-code').onclick = copyCode
+for (const dialog of document.querySelectorAll('dialog')) {
+  const outside = (event: MouseEvent) => {
+    if (event.target !== dialog) return false
+    const { left, top, right, bottom } = dialog.getBoundingClientRect()
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
+  }
+  let startedOutside = false
+  dialog.onpointerdown = event => { startedOutside = outside(event) }
+  dialog.onclick = event => {
+    if (startedOutside && outside(event)) dialog.close('cancel')
+    startedOutside = false
+  }
 }
-home()
+
+window.onoffline = window.ononline = () => { header(); message(notice) }
+window.onpagehide = () => room?.disconnect()
+window.onpageshow = event => {
+  if (event.persisted && room) location.reload()
+}
+const previousRoom = savedRoom()
+if (previousRoom) connect(previousRoom)
+else home()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', { updateViaCache: 'none' })
     .catch(() => message('Avvio offline non disponibile su questo dispositivo.'))
