@@ -60,7 +60,7 @@ export class Game {
 
   next() {
     const s = this.state
-    if (s.phase === 'sorting' || s.turn >= s.rounds || s.players.length < 2 ||
+    if (s.phase === 'sorting' || s.turn >= s.rounds ||
       s.players.some(p => !p.online)) return
     const poles = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
     const pool = this.deck.words.filter(word => !poles.includes(word))
@@ -80,6 +80,10 @@ export class Game {
     this.orders.set(id, [...order])
     p.ready = true
     if (!s.players.every(p => p.ready)) return
+    if (s.players.length === 1) {
+      s.phase = 'results'
+      return
+    }
 
     const reference = this.orders.get(s.master)!
     const results = s.players.map(({ id }) => {

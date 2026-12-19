@@ -139,7 +139,8 @@ function confirmAction(title: string, text: string, action: string, callback: ()
 
 function lobby(s: State, me: string) {
   const host = room!.hosting
-  const canStart = s.players.length > 1 && s.players.every(p => p.online)
+  const solo = s.players.length === 1
+  const canStart = s.players.every(p => p.online)
   show(`<section class="panel">
     <h1>Stanza</h1>
     <p class="muted">Condividi il codice con gli altri giocatori</p>
@@ -153,8 +154,8 @@ function lobby(s: State, me: string) {
       ${!p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
       </div>`).join('')}
-    ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>Inizia partita</button>` : ''}
-    <p class="muted">${host ? canStart ? '' : 'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
+    ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? 'Inizia allenamento' : 'Inizia partita'}</button>` : ''}
+    <p class="muted">${host ? canStart ? (solo ? 'Da solo, senza punteggio.' : '') : 'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
   </section>`)
   $('#copy').onclick = copyCode
   if (host) {
@@ -183,7 +184,7 @@ function sorting(s: State, self: Player, master: Player) {
   if (!fresh && main.querySelector('#cards')) return
   show(`<section class="board">
     <div class="row"><span class="tag">Turno ${s.turn} di ${s.rounds}</span>
-    <span>${self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</span></div>
+    <span>${s.players.length === 1 ? 'Allenamento' : self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</span></div>
     <p class="muted">Trascina le parole verso il polo più vicino.</p>
     <div class="pole">${escape(s.poles[0])}</div>
     <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(word)}<i aria-hidden="true"></i></button>`).join('')}</div>
@@ -251,11 +252,22 @@ function results(s: State, master: Player, me: string) {
   if (room!.hosting) $('main .primary').onclick = () => end ? room?.reset() : room?.next()
 }
 
+function trainingSummary(s: State) {
+  const end = s.turn === s.rounds
+  show(`<section class="panel">
+    <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
+    <h2>${end ? 'Allenamento completato' : 'Ordine confermato'}</h2>
+    <button class="primary">${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>
+  </section>`)
+  $('main .primary').onclick = () => end ? room?.reset() : room?.next()
+}
+
 function render(state: State, me: string) {
   if ($('#room-code').textContent !== room?.code) header()
   const master = state.players.find(p => p.id === state.master)!
   if (state.phase === 'lobby') return lobby(state, me)
   if (state.phase === 'sorting') sorting(state, state.players.find(p => p.id === me)!, master)
+  else if (state.players.length === 1) return trainingSummary(state)
   else results(state, master, me)
   const absent = state.players.filter(p => !p.online)
   const interrupt = $('#interrupt')

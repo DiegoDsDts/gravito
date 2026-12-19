@@ -1,6 +1,6 @@
 # Gravito
 
-[Gioca a Gravito](https://diegodsdts.github.io/gravito/) da due o più dispositivi. Scegli un nome e crea una stanza. Comunica il codice di cinque caratteri agli altri giocatori. L’host sceglie da 1 a 30 turni e avvia la partita.
+[Gioca a Gravito](https://diegodsdts.github.io/gravito/) da solo o con altri giocatori. Scegli un nome e crea una stanza. Se sei da solo, scegli il numero di turni e premi **Inizia allenamento** per giocare senza punti. Per giocare in gruppo, condividi il codice di cinque caratteri e avvia la partita quando tutti sono entrati.
 
 Trascina le sette parole verso il polo a cui le associ di più. Da tastiera, porta il focus su una carta e spostala con ↑ e ↓. Puoi anche prenderla con Spazio, muoverla e rilasciarla con Spazio o annullare con Esc. Una volta confermato, aspetta gli altri. Nei risultati, le curve collegano ogni parola alla stessa parola nell’ordine del Master. Il numero sulla carta indica lo scarto in posizioni. Con più di due giocatori puoi scegliere chi confrontare con il Master.
 
