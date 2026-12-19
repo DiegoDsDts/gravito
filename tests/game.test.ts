@@ -74,3 +74,23 @@ test('Due giocatori condividono la Distanza', () => {
   assert.throws(() => game.join('C'))
   assert.ok(!isRequest({ type:'next' }))
 })
+
+test('Le coppie classiche possono invertirsi e i poli casuali possono provenire da coppie diverse', t => {
+  const pairs: [string, string][] = [['A', 'B'], ['C', 'D']]
+  const cases = [
+    { randomPoles: false, draws: [0, 0.1], expected: ['A', 'B'] },
+    { randomPoles: false, draws: [0, 0.9], expected: ['B', 'A'] },
+    { randomPoles: true, draws: [0, 0.6], expected: ['A', 'C'] },
+    { randomPoles: true, draws: [0.6, 0], expected: ['C', 'A'] }
+  ]
+  let draws: number[] = []
+  t.mock.method(Math, 'random', () => draws.shift() ?? 0)
+  for (const { randomPoles, draws: inputs, expected } of cases) {
+    const game = new Game('Ada', { words, pairs })
+    game.state.randomPoles = randomPoles
+    game.reset()
+    draws = [...inputs]
+    game.next()
+    assert.deepEqual(game.state.poles, expected)
+  }
+})

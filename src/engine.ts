@@ -13,8 +13,8 @@ function player(name: string): Player {
   return { id: crypto.randomUUID(), name: name.trim(), total: 0, online: true, ready: false }
 }
 
-function lobby(players: Player[], rounds: number): State {
-  return { players, rounds, turn: 0, phase: 'lobby', master: '', roundId: '',
+function lobby(players: Player[], rounds: number, randomPoles = false): State {
+  return { players, rounds, randomPoles, turn: 0, phase: 'lobby', master: '', roundId: '',
     poles: ['', ''], words: [], results: [] }
 }
 
@@ -55,14 +55,14 @@ export class Game {
   reset() {
     this.orders.clear()
     this.state = lobby(this.state.players.filter(p => p.online).map(p =>
-      ({ ...p, total: 0, ready: false })), this.state.rounds)
+      ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.randomPoles)
   }
 
   next() {
     const s = this.state
     if (s.phase === 'sorting' || s.turn >= s.rounds ||
       s.players.some(p => !p.online)) return
-    const poles = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
+    const poles = this.drawPoles()
     const pool = this.deck.words.filter(word => !poles.includes(word))
     const words = Array.from({ length: 7 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     words.sort((a, b) => a.localeCompare(b, 'it'))
@@ -70,6 +70,17 @@ export class Game {
     s.players.forEach(p => p.ready = false)
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
       master: s.players[s.turn % s.players.length].id, poles, words, results: [] }
+  }
+
+  private drawPoles(): [string, string] {
+    if (this.state.randomPoles) {
+      const pool = [...new Set(this.deck.pairs.flat())]
+      const [top] = pool.splice(Math.floor(Math.random() * pool.length), 1)
+      return [top, pool[Math.floor(Math.random() * pool.length)]]
+    }
+
+    const [a, b] = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
+    return Math.random() < 0.5 ? [a, b] : [b, a]
   }
 
   submit(id: string, roundId: string, order: string[]) {

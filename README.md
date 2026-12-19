@@ -1,6 +1,6 @@
 # Gravito
 
-[Gioca a Gravito](https://diegodsdts.github.io/gravito/) da solo o con altri giocatori. Scegli un nome e crea una stanza. Se sei da solo, scegli il numero di turni e premi **Inizia allenamento** per giocare senza punti. Per giocare in gruppo, condividi il codice di cinque caratteri e avvia la partita quando tutti sono entrati.
+[Gioca a Gravito](https://diegodsdts.github.io/gravito/) da solo o con altri giocatori. Scegli un nome e crea una stanza. Se sei da solo, scegli il numero di turni e premi **Inizia allenamento** per giocare senza punti. Per giocare in gruppo, condividi il codice di cinque caratteri e avvia la partita quando tutti sono entrati. In lobby l’host può attivare **Poli casuali** per estrarre due poli distinti dall’intero mazzo. Con l’interruttore spento si usano le coppie classiche. In entrambe le modalità la posizione dei due poli è casuale.
 
 Trascina le sette parole verso il polo a cui le associ di più. Da tastiera, porta il focus su una carta e spostala con ↑ e ↓. Puoi anche prenderla con Spazio, muoverla e rilasciarla con Spazio o annullare con Esc. Una volta confermato, aspetta gli altri. Nei risultati, le curve collegano ogni parola alla stessa parola nell’ordine del Master. Il numero sulla carta indica lo scarto in posizioni. Con più di due giocatori puoi scegliere chi confrontare con il Master.
 
@@ -33,7 +33,7 @@ La build controlla i tipi, genera `dist/` e include il service worker. In antepr
 
 ## Struttura
 
-- `src/data/` contiene i CSV originali (250 parole, 100 coppie). Ogni turno estrae una coppia e sette parole distinte, escludendo i poli estratti. Le estrazioni di turni diversi sono indipendenti.
+- `src/data/` contiene i CSV originali (250 parole, 100 coppie). Ogni turno estrae due poli secondo la modalità scelta e sette parole distinte, escludendo i poli estratti. Le estrazioni di turni diversi sono indipendenti.
 - `src/engine.ts` gestisce fasi, estrazioni, conferme, punteggi e rotazione. Conserva gli ordini separatamente dallo stato pubblico fino all’ultima conferma.
 - `src/protocol.ts` definisce i messaggi e valida le richieste. `src/network.ts` collega ciascun ospite al solo host con PeerJS, gestisce codici, ritentativi e sincronizzazione. L’host è il primo Master e rimane il solo responsabile dello stato anche quando il ruolo passa ad altri.
 - `src/main.ts`, `src/style.css` e `src/sort.ts` implementano le schermate, il layout e il riordino con Pointer Events, cattura del puntatore e trasformazioni CSS.

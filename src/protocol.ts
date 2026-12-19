@@ -15,6 +15,7 @@ export interface Result {
 export interface State {
   players: Player[]
   rounds: number
+  randomPoles?: boolean
   turn: number
   phase: 'lobby' | 'sorting' | 'results'
   master: string

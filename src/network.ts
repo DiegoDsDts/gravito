@@ -224,9 +224,10 @@ export class Room {
     } else if (this.upstream) send(this.upstream.connection, { type: 'submit', roundId, order })
   }
 
-  configure(rounds: number) {
+  configure(rounds: number, randomPoles: boolean) {
     if (this.game?.state.phase !== 'lobby' || !Number.isInteger(rounds) || rounds < 1 || rounds > 30) return
     this.game.state.rounds = rounds
+    this.game.state.randomPoles = randomPoles
     this.broadcast()
   }
 

@@ -141,25 +141,38 @@ function lobby(s: State, me: string) {
   const host = room!.hosting
   const solo = s.players.length === 1
   const canStart = s.players.every(p => p.online)
+  const poleMode = s.randomPoles ? 'Due poli estratti separatamente' : 'Coppie classiche'
   show(`<section class="panel">
     <h1>Stanza</h1>
     <p class="muted">Condividi il codice con gli altri giocatori</p>
     <button id="copy" aria-label="Copia codice"><b>${room!.code}</b>
       <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg></button>
     <div class="row"><b>Giocatori (${s.players.length})</b>
-      <label>Turni ${host ? `<select aria-label="Turni">${Array.from({ length: 30 }, (_, i) =>
+      <label>Turni ${host ? `<select id="round-count" aria-label="Turni">${Array.from({ length: 30 }, (_, i) =>
         `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
     ${s.players.map((p, i) => `<div class="row person">
       <span>${escape(p.name)}${p.id === me ? ' (tu)' : ''}</span>
       ${!p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
       </div>`).join('')}
+    ${host ? `<label class="row pole-option">
+      <span><span id="pole-option-label">Poli casuali</span> <small id="pole-mode">${poleMode}</small></span>
+      <input type="checkbox" id="random-poles" role="switch" aria-labelledby="pole-option-label" aria-describedby="pole-mode" ${s.randomPoles ? 'checked' : ''}>
+    </label>` : `<p class="muted">${poleMode}</p>`}
     ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? 'Inizia allenamento' : 'Inizia partita'}</button>` : ''}
     <p class="muted">${host ? canStart ? (solo ? 'Da solo, senza punteggio.' : '') : 'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
   </section>`)
   $('#copy').onclick = copyCode
   if (host) {
-    $('select').onchange = () => room?.configure(+$<HTMLSelectElement>('select').value)
+    const rounds = $<HTMLSelectElement>('#round-count')
+    const randomPoles = $<HTMLInputElement>('#random-poles')
+    const configure = (event: Event) => {
+      const setting = event.currentTarget as HTMLElement
+      const focused = document.activeElement === setting
+      room?.configure(+rounds.value, randomPoles.checked)
+      if (focused) $(`#${setting.id}`).focus({ preventScroll: true })
+    }
+    rounds.onchange = randomPoles.onchange = configure
     $('main .primary').onclick = () => room?.next()
     main.querySelectorAll<HTMLElement>('[data-remove]').forEach(el => el.onclick = () => room?.remove(el.dataset.remove!))
   }
