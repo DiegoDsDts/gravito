@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { distance, Game } from '../src/engine'
+import { isRequest } from '../src/protocol'
+
+const words = [...'abcdefg']
+const deck = { words, pairs: [['A', 'B'] as [string, string]] }
+
+test('I mazzi contengono 250 parole distinte e 100 coppie complete', () => {
+  function rows(file: string) {
+    return readFileSync('src/data/' + file + '.csv', 'utf8').trim().split(/\r?\n/).slice(1)
+  }
+  const cards = rows('carte_parola')
+  assert.equal(cards.length, 250)
+  assert.equal(new Set(cards).size, 250)
+  assert.ok(cards.every(w => w && !w.includes(',')))
+  const poles = rows('carte_poli_v2')
+  assert.equal(poles.length, 100)
+  assert.ok(poles.every(pair => pair.split(',').length === 2 && pair.split(',').every(Boolean)))
+})
+
+test('Tutte le 5040 permutazioni hanno Distanza simmetrica fra 0 e 24', () => {
+  const scores: number[] = []
+  function visit(prefix: string[], rest: string[]) {
+    if (!rest.length) {
+      const d = distance(words, prefix)
+      assert.equal(d, distance(prefix, words))
+      scores.push(d)
+    }
+    rest.forEach(w => visit([...prefix, w], rest.filter(other => other !== w)))
+  }
+  visit([], words)
+  assert.equal(scores.length, 5040)
+  assert.equal(scores.filter(s => !s).length, 1)
+  assert.equal(Math.max(...scores), 24)
+  assert.equal(distance(words, [...words].reverse()), 24)
+})
+
+test('Rotazione, totale, conferme duplicate e riservatezza', () => {
+  const game = new Game('Ada', deck)
+  game.join('Leo')
+  game.join('Eva')
+  const players = game.state.players
+  for (let turn = 0; turn < 5; turn++) {
+    game.next()
+    const state = game.state
+    assert.deepEqual(state.words, words)
+    assert.equal(state.master, players[turn % 3].id)
+    const [a,b,c] = [0,1,2].map(n => players[(n + turn) % 3].id)
+    game.submit(a, state.roundId, [...words].reverse())
+    game.submit(a, state.roundId, words)
+    game.submit(b, 'stale', words)
+    game.submit(b, state.roundId, [...'abcdefa'])
+    assert.equal(players.filter(p => p.ready).length, 1)
+    assert.equal(JSON.stringify(state).includes(JSON.stringify([...words].reverse())), false)
+    game.submit(b, state.roundId, words)
+    assert.deepEqual(state.results, [])
+    game.submit(c, state.roundId, [...'gfedcab'])
+    assert.deepEqual([a,b,c].map(id => state.results.find(r => r.id === id)?.distance), [2,24,2])
+    game.submit(c, state.roundId, words)
+    assert.equal(players.reduce((sum,p) => sum + p.total, 0), 28 * (turn + 1))
+  }
+  game.reset()
+  assert.ok(game.state.players.every(p => !p.total))
+})
+
+test('Due giocatori condividono la Distanza', () => {
+  const game = new Game('A', deck)
+  game.join('B')
+  game.next()
+  game.state.players.forEach((p,i) => game.submit(p.id, game.state.roundId, i ? [...words].reverse() : words))
+  assert.deepEqual(game.state.players.map(p => p.total), [24,24])
+  assert.throws(() => game.join('C'))
+  assert.ok(!isRequest({ type:'next' }))
+})

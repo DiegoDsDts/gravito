@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f6f0">
+  <meta name="description" content="Ordina sette parole tra due poli e scopri quanto sei in sintonia con gli altri giocatori.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gravito">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Gravito</title>
+</head>
+<body>
+  <header>
+    <div id="brand"></div>
+    <nav>
+      <button id="leave" hidden>Esci</button>
+      <button id="help"><span aria-hidden="true">?</span> Come si gioca</button>
+    </nav>
+  </header>
+  <div id="notice" role="status"></div>
+  <main></main>
+  <dialog id="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">Come si gioca</h2>
+    <p>Crea una stanza e condividi il codice. Ognuno gioca dal proprio dispositivo. L’host sceglie quanti turni giocare e tiene aperta la stanza.</p>
+    <p><b>Ordina le sette parole</b> trascinandole verso il polo a cui le associ di più. Con la tastiera usa le frecce ↑ e ↓ su una carta. Conferma in segreto.</p>
+    <p><b>Il Master cambia a ogni turno.</b> Quando tutti hanno confermato, confrontate gli ordini. Ogni posizione di scarto dal Master vale un punto di Distanza. Il Master riceve la Distanza più bassa degli altri.</p>
+    <p>La Distanza va da 0 a 24 per turno. Vince chi ha il totale più basso. In due giocate insieme per avvicinarvi allo zero.</p>
+    <form method="dialog"><button class="primary">Ho capito</button></form>
+  </dialog>
+  <dialog id="confirm"><h2></h2><p></p><form method="dialog" class="row"><button value="cancel">Annulla</button><button class="primary" value="ok"></button></form></dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

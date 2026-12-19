@@ -1,0 +1,85 @@
+import { validName, type State, type Player } from './protocol'
+
+export interface Deck {
+  words: string[]
+  pairs: [string, string][]
+}
+
+export function distance(order: string[], reference: string[]) {
+  return order.reduce((sum, word, i) => sum + Math.abs(i - reference.indexOf(word)), 0)
+}
+
+function player(name: string): Player {
+  return { id: crypto.randomUUID(), name: name.trim(), total: 0, online: true, ready: false }
+}
+
+function lobby(players: Player[], rounds: number): State {
+  return { players, rounds, turn: 0, phase: 'lobby', master: '', roundId: '',
+    poles: ['', ''], words: [], results: [] }
+}
+
+export class Game {
+  state: State
+  private orders = new Map<string, string[]>()
+
+  constructor(name: string, private deck: Deck) {
+    this.state = lobby([player(name)], 5)
+  }
+
+  join(name: string) {
+    const { phase, players } = this.state
+    if (phase !== 'lobby') throw new Error('Partita già iniziata. Aspetta la prossima.')
+    if (!validName(name)) throw new Error('Nome non valido.')
+    if (players.some(p => !p.name.localeCompare(name.trim(), 'it', { sensitivity: 'base' })))
+      throw new Error('Nome già in uso. Scegline un altro.')
+    const p = player(name)
+    players.push(p)
+    return p
+  }
+
+  remove(id: string) {
+    if (this.state.phase === 'lobby' && id !== this.state.players[0].id)
+      this.state.players = this.state.players.filter(p => p.id !== id)
+  }
+
+  reset() {
+    this.orders.clear()
+    this.state = lobby(this.state.players.filter(p => p.online).map(p =>
+      ({ ...p, total: 0, ready: false })), this.state.rounds)
+  }
+
+  next() {
+    const s = this.state
+    if (s.phase === 'sorting' || s.turn >= s.rounds || s.players.length < 2 ||
+      s.players.some(p => !p.online)) return
+    const poles = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
+    const pool = this.deck.words.filter(word => !poles.includes(word))
+    const words = Array.from({ length: 7 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+    words.sort((a, b) => a.localeCompare(b, 'it'))
+    this.orders.clear()
+    s.players.forEach(p => p.ready = false)
+    this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
+      master: s.players[s.turn % s.players.length].id, poles, words, results: [] }
+  }
+
+  submit(id: string, roundId: string, order: string[]) {
+    const s = this.state
+    const p = s.players.find(p => p.id === id)
+    if (!p?.online || p.ready || s.phase !== 'sorting' || s.roundId !== roundId ||
+        order.length !== 7 || !s.words.every(word => order.includes(word))) return
+    this.orders.set(id, [...order])
+    p.ready = true
+    if (!s.players.every(p => p.ready)) return
+
+    const reference = this.orders.get(s.master)!
+    const results = s.players.map(({ id }) => {
+      const order = this.orders.get(id)!
+      return { id, order, distance: distance(order, reference) }
+    })
+    results.find(r => r.id === s.master)!.distance =
+      Math.min(...results.filter(r => r.id !== s.master).map(r => r.distance))
+    s.players.forEach((p, i) => p.total += results[i].distance)
+    s.results = results
+    s.phase = 'results'
+  }
+}
