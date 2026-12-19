@@ -3,6 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { distance, Game } from '../src/engine'
 import { isRequest } from '../src/protocol'
+import { nextReveals } from '../src/reveal-order'
 
 const words = [...'abcdefg']
 const deck = { words, pairs: [['A', 'B'] as [string, string]] }
@@ -57,6 +58,28 @@ test('Rotazione, totale, conferme duplicate e riservatezza', () => {
     game.submit(b, state.roundId, words)
     assert.deepEqual(state.results, [])
     game.submit(c, state.roundId, [...'gfedcab'])
+    assert.equal(state.phase, 'revealing')
+    assert.deepEqual(nextReveals(state), [0,6])
+    assert.equal(game.reveal(b, state.roundId, 0, 0), false)
+    assert.equal(game.reveal(a, 'stale', 0, 0), false)
+    assert.equal(game.reveal(a, state.roundId, 1, 0), false)
+    game.next()
+    assert.equal(game.state.roundId, state.roundId)
+    const sequence = turn % 2 ? [6,0,5,1,4,2,3] : [0,6,1,5,2,4,3]
+    for (const [step, position] of sequence.entries()) {
+      if (step) {
+        assert.deepEqual(nextReveals(state), [position])
+        assert.equal(game.reveal(a, state.roundId, position, step - 1), false)
+      }
+      assert.equal(state.results.length, 0)
+      assert.equal(game.reveal(a, state.roundId, position, step), true)
+      assert.equal(state.revealed?.length, step + 1)
+      assert.equal(state.revealed?.[step].positions[a], position)
+      assert.equal(state.revealed?.[step].positions[b], 6 - position)
+      assert.equal(state.revealed?.[step].word, words[6 - position])
+    }
+    assert.equal(state.phase, 'results')
+    assert.equal(game.reveal(a, state.roundId, 3, 6), false)
     assert.deepEqual([a,b,c].map(id => state.results.find(r => r.id === id)?.distance), [2,24,2])
     game.submit(c, state.roundId, words)
     assert.equal(players.reduce((sum,p) => sum + p.total, 0), 28 * (turn + 1))
@@ -70,6 +93,8 @@ test('Due giocatori condividono la Distanza', () => {
   game.join('B')
   game.next()
   game.state.players.forEach((p,i) => game.submit(p.id, game.state.roundId, i ? [...words].reverse() : words))
+  const { master, roundId } = game.state
+  for (const [step, position] of [0,6,1,5,2,4,3].entries()) game.reveal(master, roundId, position, step)
   assert.deepEqual(game.state.players.map(p => p.total), [24,24])
   assert.throws(() => game.join('C'))
   assert.ok(!isRequest({ type:'next' }))

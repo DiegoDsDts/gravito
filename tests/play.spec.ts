@@ -60,28 +60,50 @@ for (const count of [2,3,4]) {
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
       await drag(host)
-      await host.getByText('Conferma ordine').click()
+      await host.getByRole('button', { name: 'Conferma', exact: true }).click()
       await expect(host.getByText('Ordine confermato')).toBeVisible()
       for (const page of pages.slice(1)) {
         const messages = await page.evaluate(() => (window as any).received as string[])
         expect(messages.length).toBeGreaterThan(0)
         expect(messages.filter(m => JSON.parse(m).state?.phase !== 'results').join('')).not.toContain('"order":')
-        await page.getByText('Conferma ordine').click()
+        await page.getByRole('button', { name: 'Conferma', exact: true }).click()
       }
-      for (const [i, page] of pages.entries()) {
-        await expect(page.locator('.connections path')).toHaveCount(7)
-        const scores = await page.locator('.comparison-name small').allTextContents()
-        expect(scores[1]).toBe('Master · Distanza ' + (turn === 0 || count===2 ? 12 : 0))
-        const compared = turn === i ? (turn === 0 ? 1 : 0) : i
-        const hasMoved = turn === 0 || compared === 0
-        expect(scores[0]).toBe('Distanza ' + (hasMoved ? 12 : 0))
-        const gaps = (await page.locator('.difference').allTextContents()).map(Number)
-        expect(gaps.reduce((sum, gap) => sum + gap, 0)).toBe(hasMoved ? 12 : 0)
+      const master = pages[turn]
+      for (const page of pages) {
+        await expect(page.locator('.reveal-card')).toHaveCount(count * 7)
+        await expect(page.locator('.card-front').filter({ hasText: /./ })).toHaveCount(0)
+        await expect(page.locator('.reveal-action:visible')).toHaveCount(page === master ? 2 : 0)
+      }
+      const boards = host.locator('.reveal-boards')
+      if (count > 2) {
+        await boards.evaluate(el => { el.scrollLeft = el.scrollWidth })
+        const masterBoard = host.locator('.is-master')
+        const viewport = (await boards.boundingBox())!
+        expect((await masterBoard.boundingBox())!.x).toBeCloseTo(viewport.x, 0)
+        expect(await boards.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+      }
+      const sequence = turn % 2 ? [7,1,6,2,5,3,4] : [1,7,2,6,3,5,4]
+      for (const [step, card] of sequence.entries()) {
+        await master.getByRole('button', { name: 'Scopri carta ' + card }).click()
+        await expect(host.locator('.is-revealed')).toHaveCount((step + 1) * count)
+        const word = await master.locator('.is-master .card-front').nth(card - 1).locator('span').first().innerText()
+        await expect(host.locator('.card-front').getByText(word, { exact: true })).toHaveCount(count)
+        if (step < 6) {
+          await expect(master.locator('.reveal-action:visible')).toHaveCount(1)
+          await expect(host.locator('#round-summary')).toBeEmpty()
+        }
+      }
+      for (const page of pages) {
+        await expect(page.locator('.is-revealed')).toHaveCount(count * 7)
+        await expect(page.locator('.is-master small')).toHaveText('Master · Distanza ' + (turn === 0 || count===2 ? 12 : 0))
+        const players = page.locator('.reveal-board:not(.is-master)')
+        for (const [i, name] of names.slice(0, count).entries()) {
+          if (i === turn) continue
+          const player = players.filter({ has: page.getByText(name, { exact: true }) }).first()
+          const gaps = (await player.locator('.difference').allTextContents()).map(Number)
+          expect(gaps.reduce((sum, gap) => sum + gap, 0)).toBe(turn === 0 || i === 0 ? 12 : 0)
+        }
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
-      }
-      if (count > 2 && turn === 0) {
-        await host.locator('#compare-player').selectOption({ label: names[2] })
-        await expect(host.locator('.comparison-name').first()).toContainText(names[2])
       }
       if (turn+1<count) await host.getByText('Prossimo turno').click()
     }
@@ -108,7 +130,7 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
   const guestLabel = await guestCard.getAttribute('aria-label')
   await guest.reload()
   await expect(guest.getByRole('button', { name: guestLabel! })).toBeVisible()
-  await guest.getByText('Conferma ordine').click()
+  await guest.getByRole('button', { name: 'Conferma', exact: true }).click()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await guest.reload()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
@@ -123,13 +145,20 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
   await expect(host.locator('#room-code')).toHaveText(code)
   await expect(host.getByRole('button', { name: hostLabel! })).toBeVisible()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
-  await host.getByText('Conferma ordine').click()
-  await expect(guest.locator('.connections path')).toHaveCount(7)
-  const scores = await host.locator('.comparison-name small').allTextContents()
-  expect(scores).toEqual(['Distanza 10', 'Master · Distanza 10'])
+  await host.getByRole('button', { name: 'Conferma', exact: true }).click()
+  await host.getByRole('button', { name: 'Scopri carta 7' }).click()
+  await expect(guest.locator('.is-revealed')).toHaveCount(2)
   await host.reload()
-  await expect(host.locator('.comparison-name small')).toHaveText(scores)
-  await expect(guest.locator('.comparison-name small')).toHaveText(scores)
+  await expect(host.locator('.is-revealed')).toHaveCount(2)
+  for (const position of [1,6,2,5,3,4]) {
+    await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
+  }
+  await expect(guest.locator('.is-revealed')).toHaveCount(14)
+  const scores = ['Master · Distanza 10','Distanza 10']
+  await expect(host.locator('.board-player small')).toHaveText(scores)
+  await host.reload()
+  await expect(host.locator('.board-player small')).toHaveText(scores)
+  await expect(guest.locator('.board-player small')).toHaveText(scores)
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await host.reload()

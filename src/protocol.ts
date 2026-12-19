@@ -12,15 +12,21 @@ export interface Result {
   distance: number
 }
 
+export interface RevealedWord {
+  word: string
+  positions: Record<string, number>
+}
+
 export interface State {
   players: Player[]
   rounds: number
   randomPoles?: boolean
   turn: number
-  phase: 'lobby' | 'sorting' | 'results'
+  phase: 'lobby' | 'sorting' | 'revealing' | 'results'
   master: string
   poles: [string, string]
   words: string[]
+  revealed?: RevealedWord[]
   results: Result[]
   roundId: string
 }
@@ -28,6 +34,7 @@ export interface State {
 export type Request =
   | { type: 'join', name: string, token: string }
   | { type: 'submit', roundId: string, order: string[] }
+  | { type: 'reveal', roundId: string, position: number, step: number }
   | { type: 'leave' }
   | { type: 'ping' }
 
@@ -47,6 +54,9 @@ export function isRequest(data: unknown): data is Request {
     case 'join': return validName(msg.name) && typeof msg.token === 'string' && /^[a-f0-9-]{36}$/.test(msg.token)
     case 'submit': return typeof msg.roundId === 'string' && Array.isArray(msg.order) &&
       msg.order.length === 7 && msg.order.every(word => typeof word === 'string')
+    case 'reveal': return typeof msg.roundId === 'string' &&
+      Number.isInteger(msg.position) && msg.position >= 0 && msg.position < 7 &&
+      Number.isInteger(msg.step) && msg.step >= 0 && msg.step < 7
     case 'ping': case 'leave': return true
     default: return false
   }

@@ -1,4 +1,5 @@
 import { validName, type State, type Player } from './protocol'
+import { nextReveals } from './reveal-order'
 
 export interface Deck {
   words: string[]
@@ -60,7 +61,7 @@ export class Game {
 
   next() {
     const s = this.state
-    if (s.phase === 'sorting' || s.turn >= s.rounds ||
+    if ((s.phase !== 'lobby' && s.phase !== 'results') || s.turn >= s.rounds ||
       s.players.some(p => !p.online)) return
     const poles = this.drawPoles()
     const pool = this.deck.words.filter(word => !poles.includes(word))
@@ -69,7 +70,7 @@ export class Game {
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
-      master: s.players[s.turn % s.players.length].id, poles, words, results: [] }
+      master: s.players[s.turn % s.players.length].id, poles, words, revealed: [], results: [] }
   }
 
   private drawPoles(): [string, string] {
@@ -96,7 +97,26 @@ export class Game {
       return
     }
 
-    const reference = this.orders.get(s.master)!
+    s.phase = 'revealing'
+  }
+
+  reveal(id: string, roundId: string, position: number, step: number): boolean {
+    const s = this.state
+    if (s.phase !== 'revealing' || s.master !== id || s.roundId !== roundId ||
+        !s.players.some(p => p.id === id && p.online) || step !== (s.revealed?.length ?? 0) ||
+        !nextReveals(s).includes(position)) return false
+
+    const reference = this.orders.get(id)!
+    const word = reference[position]
+    const positions = Object.fromEntries(s.players.map(p => [p.id, this.orders.get(p.id)!.indexOf(word)]))
+    const revealed = s.revealed ??= []
+    revealed.push({ word, positions })
+    if (revealed.length === reference.length) this.finishRound(reference)
+    return true
+  }
+
+  private finishRound(reference: string[]) {
+    const s = this.state
     const results = s.players.map(({ id }) => {
       const order = this.orders.get(id)!
       return { id, order, distance: distance(order, reference) }

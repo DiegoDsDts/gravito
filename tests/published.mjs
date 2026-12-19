@@ -65,13 +65,18 @@ await check('PeerJS Cloud', async (context, host) => {
   await host.selectOption('select','1')
   await host.getByText('Inizia partita').click()
   await guest.locator('#cards button').first().press('ArrowDown')
-  await guest.getByText('Conferma ordine').click()
+  await guest.getByRole('button', { name: 'Conferma', exact: true }).click()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await guest.reload()
   await expect(guest.getByText('Ordine confermato')).toBeVisible()
   await host.reload()
   await expect(host.locator('#room-code')).toHaveText(code)
-  await host.getByText('Conferma ordine').click()
+  await host.getByRole('button', { name: 'Conferma', exact: true }).click()
+  await expect(guest.locator('.reveal-card')).toHaveCount(14)
+  await expect(guest.locator('.card-front').filter({ hasText: /./ })).toHaveCount(0)
+  for (const position of [7,1,6,2,5,3,4]) {
+    await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
+  }
   for (const client of [guest,host]) {
     await expect(client.locator('main h2')).toHaveText('Distanza totale · 2')
   }

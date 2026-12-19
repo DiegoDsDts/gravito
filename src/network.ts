@@ -28,7 +28,7 @@ function send(connection: DataConnection, msg: Request | Reply) {
   if (connection.open) connection.send(msg)
 }
 
-const hostId = (code: string) => 'gravito-v1-' + code
+const hostId = (code: string) => 'gravito-v2-' + code
 
 export class Room {
   code: string
@@ -182,6 +182,7 @@ export class Room {
       } else if (this.links.get(id) === link) {
         if (msg.type === 'ping') send(connection, { type: 'pong' })
         if (msg.type === 'leave') this.drop(id, link, true)
+        if (msg.type === 'reveal' && game.reveal(id, msg.roundId, msg.position, msg.step)) this.broadcast()
         if (msg.type === 'submit') {
           game.submit(id, msg.roundId, msg.order)
           this.broadcast()
@@ -222,6 +223,12 @@ export class Room {
       this.game.submit(this.game.state.players[0].id, roundId, order)
       this.broadcast()
     } else if (this.upstream) send(this.upstream.connection, { type: 'submit', roundId, order })
+  }
+
+  reveal(roundId: string, position: number, step: number) {
+    if (this.game) {
+      if (this.game.reveal(this.game.state.players[0].id, roundId, position, step)) this.broadcast()
+    } else if (this.upstream) send(this.upstream.connection, { type: 'reveal', roundId, position, step })
   }
 
   configure(rounds: number, randomPoles: boolean) {

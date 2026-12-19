@@ -1,0 +1,79 @@
+import { escape } from './markup'
+import { nextReveals } from './reveal-order'
+import type { State } from './protocol'
+
+const greens = ['#9ed0aa', '#b0d9b8', '#c2e1c7', '#d2e8d5', '#e3efe2', '#f1f7f0', '#fff']
+
+function boardMarkup(name: string, master: boolean) {
+  return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${escape(name)}">
+    <div class="board-player"><b title="${escape(name)}">${escape(name)}</b><small>${master ? 'Master' : ''}</small></div>
+    <ol class="board-cards">
+      ${Array.from({ length: 7 }, (_, i) => `<li class="reveal-card">
+        <div class="card-faces">
+          <div class="card-back">${i + 1}</div>
+          <div class="card-front" tabindex="-1" aria-hidden="true"></div>
+        </div>
+        ${master ? `<button class="reveal-action" aria-label="Scopri carta ${i + 1}" hidden></button>` : ''}
+      </li>`).join('')}
+    </ol>
+  </section>`
+}
+
+export class RoundBoards {
+  readonly roundId: string
+  private readonly columns: Map<string, HTMLElement>
+  private readonly buttons: HTMLButtonElement[]
+  private step = 0
+
+  constructor(readonly root: HTMLElement, state: State, onReveal: (position: number, step: number) => void) {
+    this.roundId = state.roundId
+    const players = [state.players.find(p => p.id === state.master)!, ...state.players.filter(p => p.id !== state.master)]
+    root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master)).join('')
+    const columns = root.querySelectorAll<HTMLElement>('.reveal-board')
+    this.columns = new Map(players.map((p, i) => [p.id, columns[i]]))
+    this.buttons = Array.from(root.querySelectorAll('.reveal-action'))
+    this.buttons.forEach((button, position) => {
+      button.onclick = () => onReveal(position, this.step)
+    })
+  }
+
+  update(state: State, me: string) {
+    const reference = state.results.find(r => r.id === state.master)
+    // A round completed before this release has full results but no reveal history.
+    const revealed = state.revealed ?? reference?.order.map(word => ({
+      word, positions: Object.fromEntries(state.results.map(r => [r.id, r.order.indexOf(word)]))
+    })) ?? []
+    const active = me === state.master ? nextReveals(state) : []
+    const previousFocus = this.buttons.findIndex(button => button === document.activeElement)
+
+    for (const { word, positions } of revealed.slice(this.step)) {
+      const masterPosition = positions[state.master]
+      const bestGap = Math.min(...state.players.filter(p => p.id !== state.master)
+        .map(p => Math.abs(positions[p.id] - masterPosition)))
+      for (const [id, column] of this.columns) {
+        const card = column.querySelectorAll('.reveal-card')[positions[id]]
+        const front = card.querySelector<HTMLElement>('.card-front')!
+        const master = id === state.master
+        const gap = Math.abs(positions[id] - masterPosition)
+        front.style.backgroundColor = greens[master ? bestGap : gap]
+        front.innerHTML = `<span>${escape(word)}</span>${master ? '' :
+          `<span class="difference" aria-hidden="true">${gap}</span><span class="sr">Scarto di ${gap} ${gap === 1 ? 'posizione' : 'posizioni'}</span>`}`
+        front.removeAttribute('aria-hidden')
+        card.querySelector('.card-back')!.setAttribute('aria-hidden', 'true')
+        card.classList.add('is-revealed')
+      }
+    }
+
+    this.step = revealed.length
+    this.buttons.forEach((button, i) => { button.hidden = !active.includes(i) })
+    if (previousFocus >= 0 && !active.includes(previousFocus)) {
+      const focus = active.length ? this.buttons[active[0]] :
+        this.buttons[previousFocus].parentElement!.querySelector<HTMLElement>('.card-front')
+      focus?.focus({ preventScroll: true })
+    }
+    for (const result of state.results) {
+      this.columns.get(result.id)!.querySelector('small')!.textContent =
+        (result.id === state.master ? 'Master · ' : '') + 'Distanza ' + result.distance
+    }
+  }
+}
