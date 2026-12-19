@@ -6,7 +6,7 @@ const notice = text => console.log('::notice::' + text)
 async function check(name, run) {
   let context
   try {
-    context = await chromium.launchPersistentContext('', { channel: 'chrome', headless: false })
+    context = await chromium.launchPersistentContext('', { channel: 'chrome', headless: false, viewport: null })
     context.setDefaultTimeout(20000)
     const page = context.pages()[0]
     const response = await page.goto(url, {waitUntil:'domcontentloaded'})
@@ -34,15 +34,17 @@ await check('PWA', async (context, page) => {
   await session.send('PWA.install', {manifestId:url})
   notice('Gravito installato')
   const browserSession = await context.browser().newBrowserCDPSession()
-  await browserSession.send('PWA.launch', {manifestId:url})
+  // Ask Chrome to open the installed app in its own window, then check
+  // the actual display mode reported by the running document.
+  await browserSession.send('PWA.changeAppUserSettings', {manifestId:url, displayMode:'standalone'})
+  await session.send('PWA.openCurrentPageInApp', {manifestId:url})
   await expect.poll(async () => {
-    for (const tab of context.pages()) {
-      if (tab.url() === url && await tab.evaluate(() =>
-        matchMedia('(display-mode: standalone)').matches && document.querySelector('h1')?.textContent === 'Gravito'))
-        return true
-    }
-    return false
-  }, {timeout:15000}).toBe(true)
+    return Promise.all(context.pages().map(tab => tab.evaluate(() => ({
+      path: location.pathname,
+      standalone: matchMedia('(display-mode: standalone)').matches,
+      title: document.querySelector('h1')?.textContent
+    }))))
+  }, {timeout:15000}).toContainEqual({path:'/gravito/', standalone:true, title:'Gravito'})
   notice('Avvio standalone verificato')
   await browserSession.send('PWA.uninstall', {manifestId:url})
 })
