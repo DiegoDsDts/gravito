@@ -3,7 +3,7 @@ import { chromium, expect } from '@playwright/test'
 
 const url = 'https://diegodsdts.github.io/gravito/'
 const notice = text => console.log('::notice::' + text)
-async function check(name, run, required = true) {
+async function check(name, run) {
   let context
   try {
     context = await chromium.launchPersistentContext('', { channel: 'chrome', headless: false, viewport: null })
@@ -17,8 +17,8 @@ async function check(name, run, required = true) {
     notice(name + ' · Verifica riuscita')
   } catch (error) {
     const message = error.message.replaceAll('\n', ' ').slice(0, 500)
-    console.error((required ? '::error::' : '::warning::') + name + ' · ' + message)
-    if (required) process.exitCode = 1
+    console.error('::error::' + name + ' · ' + message)
+    process.exitCode = 1
   } finally {
     await context?.close()
   }
@@ -109,6 +109,8 @@ await check('PeerJS Cloud', async (context, host) => {
   await comparison.getByRole('button', { name: 'Chiudi' }).click()
   await expect(comparison).toBeHidden()
   await guest.close()
+  await host.getByRole('button', { name: 'Torna alla stanza' }).click()
+  await probeRelay(context, code)
 })
 
 async function createRoom(host, rounds) {
@@ -191,8 +193,7 @@ await check('Partita con 10 giocatori', async (context, host) => {
   await Promise.all(guests.map(page => page.close()))
 })
 
-await check('Connessione tramite relay TURN', async (context, host) => {
-  const code = await createRoom(host, 1)
+async function probeRelay(context, code) {
   const results = await Promise.all(['udp', 'tcp'].map(async transport => {
     const guest = await context.browser().newPage()
     try {
@@ -227,6 +228,5 @@ await check('Connessione tramite relay TURN', async (context, host) => {
   }))
   const failures = results.filter(result => !result.success).map(({transport, errors}) =>
     transport.toUpperCase() + ' · ' + (errors.join(', ') || 'nessun collegamento ricevuto'))
-  if (failures.length === results.length) throw Error(failures.join(' / '))
-  if (failures.length) console.log('Relay non disponibile per ' + failures.join(' / '))
-}, false)
+  if (failures.length) console.log('::warning::Relay TURN · ' + failures.join(' / '))
+}
