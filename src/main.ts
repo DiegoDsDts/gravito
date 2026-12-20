@@ -289,12 +289,12 @@ function roundSummary(s: State) {
     <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
     <h2 id="summary-title">Riepilogo del turno</h2>
     ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
-      <strong>Coppia più affine</strong>
+      <strong>Coppia più affine del turno</strong>
       <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(' e ')}</span>
       <span class="muted">${pair.points} punti di affinità</span>
       <span class="affinity-action">Confronta le parole →</span>
     </button>` : `<div class="affinity">
-      <h3>Coppia più affine</h3>
+      <h3>Coppia più affine del turno</h3>
       <p>Nessuna coppia è stata più affine delle altre.</p>
     </div>`}
     ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
