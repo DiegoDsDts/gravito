@@ -135,3 +135,14 @@ test('L’affinità confronta anche le coppie senza Master e non sceglie in caso
   assert.deepEqual(closestPair([master, guest, otherGuest]), { ids: ['bruno', 'carla'], points: 24 })
   assert.equal(closestPair([master, guest, otherGuest, { ...guest, id: 'dario' }]), undefined)
 })
+
+test('La classifica ordina alfabeticamente i giocatori a pari punti', () => {
+  const game = new Game('Zeno', deck)
+  game.join('Bruno')
+  const ada = game.join('Àda')
+  game.join('Carla')
+  game.state.turn = 1
+  game.state.phase = 'results'
+  for (const player of game.state.players) player.total = player === ada ? 6 : 8
+  assert.deepEqual(rankingFor(game.state).map(player => player.name), ['Àda', 'Bruno', 'Carla', 'Zeno'])
+})

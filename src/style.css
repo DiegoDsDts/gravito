@@ -330,9 +330,32 @@ header:has(#ranking-open:not([hidden])) {
   background: #e3e7ec;
   color: #2e4257;
 }
-.affinity h3 { margin: 0; font-size: 14px }
+.affinity h3, .affinity strong { margin: 0; font-size: 14px }
 .affinity p { margin: 8px 0 0; overflow-wrap: anywhere }
+button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; overflow-wrap: anywhere }
+@media (hover:hover) {
+  button.affinity:enabled:hover { background: #d7dfe9 }
+}
 .affinity .affinity-names { font: 24px/1.2 var(--serif) }
+.affinity-action { font-size: 13px; font-weight: 600 }
+#pair-dialog { width: min(460px, calc(100% - 24px)); padding: clamp(14px, 4vw, 24px); text-align: center }
+#pair-dialog h2 { font-size: 26px; margin: 0 0 14px }
+#pair-dialog .pole { font-size: 20px; padding: 8px 4px }
+#pair-dialog .primary { min-height: 44px; margin-top: 12px }
+.pair-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 }
+.pair-board { margin: 0; min-width: 0 }
+.pair-board h3 { margin: 0 0 8px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pair-board li {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  padding: 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  font: clamp(14px, 4vw, 17px)/1.1 var(--serif);
+  overflow-wrap: anywhere;
+}
 .round-outcome { font: bold 22px/1.2 var(--serif); overflow-wrap: anywhere }
 @media(max-width:540px) {
   #ranking-open:not([hidden]) { justify-content: center; min-width: 36px }

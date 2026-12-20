@@ -8,7 +8,7 @@ Il numero sulla carta indica lo scarto in posizioni. Il colore va dal verde per 
 
 La Distanza è la somma degli scarti assoluti delle sette posizioni rispetto al Master del turno, da 0 a 24. Il punteggio del turno è 24 meno la Distanza. Con 24 punti gli ordini coincidono. Il Master riceve il punteggio più alto tra quelli degli altri giocatori. Il ruolo passa al giocatore successivo in ordine di ingresso. Vince chi accumula più punti. In due il punteggio è comune.
 
-La **Classifica** è consultabile dalla barra in alto durante la partita e mostra il totale dei turni conclusi. Dopo le plance, l’host apre il **Riepilogo del turno**, che mostra la classifica aggiornata e confronta gli ordini di tutte le coppie. La coppia più affine ottiene il valore più alto con la formula 24 meno la Distanza tra i suoi due ordini, anche quando il Master non è nella coppia. In caso di parità al primo posto, nessuna coppia viene indicata come più affine. Questo confronto non assegna punti in classifica.
+La **Classifica** è consultabile dalla barra in alto durante la partita e mostra il totale dei turni conclusi. Dopo le plance, l’host apre il **Riepilogo del turno**, che mostra la classifica aggiornata e confronta gli ordini di tutte le coppie. La coppia più affine ottiene il valore più alto con la formula 24 meno la Distanza tra i suoi due ordini, anche quando il Master non è nella coppia. In caso di parità al primo posto, nessuna coppia viene indicata come più affine. Tocca il riquadro della coppia per confrontare i due ordini senza punteggi. Questo confronto non assegna punti in classifica. I nomi della coppia e quelli dei giocatori a pari punti in classifica appaiono in ordine alfabetico.
 
 ## Installazione
 

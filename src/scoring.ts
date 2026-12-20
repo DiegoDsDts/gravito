@@ -1,6 +1,9 @@
 import type { Result, State } from './protocol'
 
 const maxRoundPoints = 24
+const italianNames = new Intl.Collator('it')
+
+export const compareNames = italianNames.compare
 
 export function pointsFromDistance(distance: number, completedTurns = 1): number {
   return maxRoundPoints * completedTurns - distance
@@ -15,7 +18,7 @@ export function rankingFor(state: State) {
   return state.players.map(player => ({
     name: player.name,
     points: pointsFromDistance(player.total, completedTurns)
-  })).sort((a, b) => b.points - a.points)
+  })).sort((a, b) => b.points - a.points || compareNames(a.name, b.name))
 }
 
 export function closestPair(results: Result[]) {

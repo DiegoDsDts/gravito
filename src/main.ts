@@ -3,7 +3,7 @@ import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
-import { closestPair, rankingFor } from './scoring'
+import { closestPair, compareNames, rankingFor } from './scoring'
 import { rankingMarkup } from './ranking'
 import { escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
@@ -49,6 +49,8 @@ function home(error = '', joining = false) {
   room?.disconnect()
   room = undefined
   updateRanking(undefined)
+  const pairDialog = $<HTMLDialogElement>('#pair-dialog')
+  if (pairDialog.open) pairDialog.close()
   boardId = ''
   header()
   message(error)
@@ -281,15 +283,20 @@ function roundSummary(s: State) {
   const outcome = s.players.length === 2 ? 'Punteggio totale · ' + ranking[0].points :
     (winners.length > 1 ? 'Parità · ' : 'Vince ') + winners.map(p => escape(p.name)).join(', ')
   const pair = closestPair(s.results)
-  const pairNames = pair?.ids.map(id => escape(s.players.find(p => p.id === id)!.name)).join(' e ')
+  const pairPlayers = pair?.ids.map(id => s.players.find(p => p.id === id)!)
+    .sort((a, b) => compareNames(a.name, b.name)) ?? []
   show(`<section class="panel round-summary">
     <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
     <h2 id="summary-title">Riepilogo del turno</h2>
-    <div class="affinity">
+    ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
+      <strong>Coppia più affine</strong>
+      <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(' e ')}</span>
+      <span class="muted">${pair.points} punti di affinità</span>
+      <span class="affinity-action">Confronta le parole →</span>
+    </button>` : `<div class="affinity">
       <h3>Coppia più affine</h3>
-      ${pair ? `<p class="affinity-names">${pairNames}</p><p class="muted">${pair.points} punti di affinità</p>`
-        : '<p>Nessuna coppia è stata più affine delle altre.</p>'}
-    </div>
+      <p>Nessuna coppia è stata più affine delle altre.</p>
+    </div>`}
     ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
     <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Punti totali</small></div>
     ${rankingMarkup(ranking)}
@@ -297,7 +304,25 @@ function roundSummary(s: State) {
       : '<p class="muted">In attesa dell’host…</p>'}
     <div id="interrupt"></div>
   </section>`)
+  if (pair) $('#pair-open').onclick = () => showPairComparison(s, pairPlayers)
   if (room!.hosting) $('.round-summary .primary').onclick = () => end ? room?.reset() : room?.next()
+}
+
+function showPairComparison(state: State, players: Player[]) {
+  const dialog = $<HTMLDialogElement>('#pair-dialog')
+  dialog.dataset.roundId = state.roundId
+  $('#pair-content').innerHTML = `<div class="pole">${escape(state.poles[0])}</div>
+    <div class="pair-boards">
+      ${players.map(player => {
+        const { order } = state.results.find(result => result.id === player.id)!
+        return `<section class="pair-board" aria-label="${escape(player.name)}">
+          <h3>${escape(player.name)}</h3>
+          <ol class="board-cards">${order.map(word => `<li>${escape(word)}</li>`).join('')}</ol>
+        </section>`
+      }).join('')}
+    </div>
+    <div class="pole bottom">${escape(state.poles[1])}</div>`
+  dialog.showModal()
 }
 
 function updateRanking(state: State | undefined) {
@@ -321,6 +346,8 @@ function trainingSummary(s: State) {
 
 function render(state: State, me: string) {
   updateRanking(state)
+  const pairDialog = $<HTMLDialogElement>('#pair-dialog')
+  if (pairDialog.open && pairDialog.dataset.roundId !== state.roundId) pairDialog.close()
   if ($('#room-code').textContent !== room?.code) header()
   const master = state.players.find(p => p.id === state.master)!
   if (state.phase === 'lobby') return lobby(state, me)
