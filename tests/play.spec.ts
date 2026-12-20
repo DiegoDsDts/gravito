@@ -121,7 +121,7 @@ for (const count of [2,3,4]) {
 }
 
 test('Codice inesistente', async ({browser}) => {
-  const page = await enter(browser,'Eva','ZZZZZ')
+  const page = await enter(browser,'Eva','999999')
   await expect(page.locator('#notice')).toContainText('Stanza non trovata')
 })
 

@@ -4,9 +4,9 @@ import { deck } from './data'
 import { saveRoom, type SavedRoom } from './session'
 import { isRequest, type Reply, type Request, type State } from './protocol'
 
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 function randomCode() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(5)), n => alphabet[n % alphabet.length]).join('')
+  const [value] = crypto.getRandomValues(new Uint32Array(1))
+  return String(value % 1_000_000).padStart(6, '0')
 }
 
 const options: PeerOptions = import.meta.env.DEV && import.meta.env.VITE_SIGNAL_PORT

@@ -59,8 +59,8 @@ header, .row { justify-content: space-between }
 header { height: 82px; padding: 0 5%; color: var(--muted); font-size: 14px }
 #help { gap: 8px; margin-right: -12px }
 #help span { font-size: 13px; font-weight: bold; border-radius: 50%; border: 1.5px solid; width: 18px; height: 18px; line-height: 16px }
-#brand:has(img) { font: bold 25px var(--serif); color: var(--ink); letter-spacing: -1px }
-#brand img { width: 72px }
+#brand:has(.logo) { font: bold 25px var(--serif); color: var(--ink); letter-spacing: -1px }
+#brand .logo { width: 72px }
 .status { gap: 8px }
 .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #68866c }
 body:has(#notice:not(:empty)) .status::before { background: var(--clay) }
@@ -70,7 +70,7 @@ h1, h2 { font: 400 44px/1.1 var(--serif); letter-spacing: -1.6px; margin: 0 }
 h2 { font-size: 32px; letter-spacing: -.9px; margin: 12px 0 20px; overflow-wrap: anywhere }
 p { line-height: 1.55 }
 .home { max-width: 380px; margin-top: clamp(24px, calc(46svh - 324px), 180px) }
-.identity img { display: block; width: 218px; margin: auto }
+.identity .logo { display: block; width: 218px; margin: auto }
 .identity h1 { font-size: 88px; letter-spacing: -5px; margin: 12px 0 10px; line-height: 1 }
 #enter { margin-top: 42px }
 #enter label { display: block; margin: 20px 0 9px; text-align: left; font-size: 14px; font-weight: bold }
@@ -81,7 +81,9 @@ p { line-height: 1.55 }
 .divider { margin: 21px 0; gap: 16px; color: var(--muted); font-size: 14px }
 .divider::before, .divider::after { content: ''; flex: 1; background: var(--line); height: 1px }
 .back { margin-top: 12px }
-#code { letter-spacing: .26em; font-weight: bold }
+#code { letter-spacing: .08em; font-weight: bold; font-variant-numeric: tabular-nums }
+.code-pairs, #room-code { font-variant-numeric: tabular-nums }
+.code-pairs > span + span, #room-code > span + span { margin-inline-start: .16em }
 dialog { border: none; border-radius: 16px; padding: 26px; width: min(440px,93%); color: inherit; background: var(--card) }
 dialog::backdrop { background: #17141166 }
 dialog .row button { width: auto; margin: 0 0 0 auto; padding: 12px 24px }
@@ -89,8 +91,27 @@ dialog .row button { width: auto; margin: 0 0 0 auto; padding: 12px 24px }
 .muted, small, .back { font-size: 14px; color: var(--muted) }
 .tag { font: bold 12px Arial; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted) }
 .panel { max-width: 410px }
-.panel img { width: 152px; margin-bottom: 20px }
-#copy { font-size: 32px; gap: 15px; margin: 10px auto 38px; letter-spacing: 5px; user-select: text }
+.waiting .logo { width: 152px; margin-bottom: 20px }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.identity, .waiting) .logo circle:not(:first-child, :last-child) {
+    animation: logo-wave var(--logo-period) ease-in-out infinite;
+    animation-delay: calc(var(--dot) * 125ms);
+  }
+  .identity { --logo-period: 4.8s; --logo-lift: -4px }
+  .waiting { --logo-period: 2.4s; --logo-lift: -8px }
+  .logo circle:nth-child(2) { --dot: 0 }
+  .logo circle:nth-child(3) { --dot: 1 }
+  .logo circle:nth-child(4) { --dot: 2 }
+  .logo circle:nth-child(5) { --dot: 3 }
+  .logo circle:nth-child(6) { --dot: 4 }
+  .logo circle:nth-child(7) { --dot: 5 }
+  .logo circle:nth-child(8) { --dot: 6 }
+}
+@keyframes logo-wave {
+  0%, 42%, 100% { transform: translateY(0) }
+  21% { transform: translateY(var(--logo-lift)) }
+}
+#copy { font-size: 32px; gap: 15px; margin: 10px auto 38px; letter-spacing: .06em; user-select: text }
 select { padding: 6px 12px; margin: 0 0 4px 6px }
 .pole-option {
   text-align: left;
@@ -268,11 +289,11 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
   nav { gap: 2px }
   nav button { padding: 6px; font-size: 13px }
   #help { margin-right: -6px }
-  #brand:has(img) { font-size: 22px }
-  #brand img { display: none }
+  #brand:has(.logo) { font-size: 22px }
+  #brand .logo { display: none }
   .home { margin-top: clamp(25px, calc(43svh - 265px), 140px) }
   .identity h1 { font-size: 76px }
-  .identity img { width: 190px }
+  .identity .logo { width: 190px }
   #enter { margin-top: 34px }
   .pole { font-size: 21px }
   #cards button { font-size: 18px; height: clamp(36px, calc((100svh - 338px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 7), 62px) }
@@ -283,7 +304,7 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
   .board p { margin: 5px 0 }
   .pole { padding: 6px 3px; font-size: 19px }
   .board .primary { margin-top: 9px; min-height: 44px }
-  .identity img { width: 148px }
+  .identity .logo { width: 148px }
   .identity h1 { font-size: 60px }
   #enter { margin-top: 22px }
 }

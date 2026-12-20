@@ -1,4 +1,5 @@
 import './style.css'
+import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
@@ -9,7 +10,9 @@ import { validName, type State, type Player } from './protocol'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const main = $('main')
-const logo = '<img src="' + import.meta.env.BASE_URL + 'logo.svg" alt="">'
+function codePairs(code: string) {
+  return (code.match(/.{1,2}/g) ?? []).map(pair => `<span>${escape(pair)}</span>`).join('')
+}
 const confirmLabel = `Conferma <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>`
 const offline = 'Sei offline. Per giocare con gli altri serve una connessione a Internet.'
@@ -35,7 +38,7 @@ function header() {
     '<span class="status">' + (navigator.onLine ? 'Online' : 'Offline') + '</span>'
   const copy = $('#room-code')
   copy.hidden = !room
-  copy.textContent = room?.code ?? ''
+  copy.innerHTML = codePairs(room?.code ?? '')
   $('#leave').hidden = !room
   document.documentElement.classList.toggle('in-room', !!room)
 }
@@ -52,7 +55,7 @@ function home(error = '', joining = false) {
       <label for="name">Il tuo nome</label>
       <input id="name" maxlength="18" autocomplete="nickname" placeholder="Inserisci il tuo nome" value="${escape(displayName)}" required>
       ${joining ? `<label for="code">Codice stanza</label>
-        <input id="code" maxlength="5" minlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE" required value="${escape(code)}">
+        <input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="564192" title="Inserisci sei cifre" required value="${escape(code)}">
         <button class="primary">Entra nella stanza</button>
         <button type="button" class="back">Indietro</button>` :
         `<button class="primary"><span class="plus" aria-hidden="true"></span>Crea una stanza</button>
@@ -64,7 +67,13 @@ function home(error = '', joining = false) {
   name.oninput = () => { displayName = name.value; name.setCustomValidity('') }
   if (joining) {
     const field = $<HTMLInputElement>('#code')
-    field.oninput = () => code = field.value = field.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    field.oninput = () => {
+      const cursor = field.value.slice(0, field.selectionStart ?? field.value.length).replace(/\D/g, '').length
+      code = field.value.replace(/\D/g, '').slice(0, 6)
+      if (field.value === code) return
+      field.value = code
+      field.setSelectionRange(cursor, cursor)
+    }
     $('.back').onclick = () => home()
     if (!error) (displayName.trim() ? field : name).focus()
   } else $('#join').onclick = () => home('', true)
@@ -77,7 +86,7 @@ function home(error = '', joining = false) {
     }
     displayName = name.value.trim()
     sessionStorage.setItem('name', displayName)
-    if (!joining) code = ''
+    code = joining ? $<HTMLInputElement>('#code').value : ''
     connect()
   }
 }
@@ -107,7 +116,7 @@ function connect(saved?: SavedRoom) {
 
 function retryRoom(saved: SavedRoom, reason: string) {
   message(reason)
-  show(`<section class="panel"><h2>Rientra nella stanza ${escape(saved.code)}</h2>
+  show(`<section class="panel"><h2>Rientra nella stanza <span class="code-pairs">${codePairs(saved.code)}</span></h2>
     <button class="primary">Riconnetti</button><button class="back">Esci dalla stanza</button></section>`)
   $('main .primary').onclick = () => connect(saved)
   $('.back').onclick = exitRoom
@@ -148,7 +157,7 @@ function lobby(s: State, me: string) {
   show(`<section class="panel">
     <h1>Stanza</h1>
     <p class="muted">Condividi il codice con gli altri giocatori</p>
-    <button id="copy" aria-label="Copia codice"><b>${room!.code}</b>
+    <button id="copy" aria-label="Copia codice"><b class="code-pairs">${codePairs(room!.code)}</b>
       <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg></button>
     <div class="row"><b>Giocatori (${s.players.length})</b>
       <label>Turni ${host ? `<select id="round-count" aria-label="Turni">${Array.from({ length: 30 }, (_, i) =>
@@ -190,7 +199,7 @@ function sorting(s: State, self: Player, master: Player) {
   }
   if (self.ready) {
     const waiting = s.players.filter(p => !p.ready)
-    show(`<section class="panel">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
+    show(`<section class="panel waiting">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
       <h2>Ordine confermato</h2><p>In attesa di</p>
       ${waiting.map(p => `<div class="person">${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')}
       <div id="interrupt"></div></section>`)
