@@ -191,6 +191,8 @@ function lobby(s: State, me: string) {
 }
 
 function sorting(s: State, self: Player, master: Player) {
+  const role = s.players.length === 1 ? 'Allenamento' :
+    `<strong class="master-badge">${self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</strong>`
   const fresh = boardId !== s.roundId
   if (fresh) {
     boardId = s.roundId
@@ -202,6 +204,7 @@ function sorting(s: State, self: Player, master: Player) {
     if (fresh || !main.querySelector('.waiting')) {
       show(`<section class="panel waiting">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
         <h2>Aspettiamo gli altri</h2>
+        ${role}
         <div id="waiting-players"></div><div id="interrupt"></div>
       </section>`)
     }
@@ -213,7 +216,7 @@ function sorting(s: State, self: Player, master: Player) {
   if (!fresh && main.querySelector('#cards')) return
   show(`<section class="board">
     <div class="row"><span class="tag">Turno ${s.turn} di ${s.rounds}</span>
-    <span>${s.players.length === 1 ? 'Allenamento' : self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</span></div>
+    ${role}</div>
     <p class="muted">Trascina le parole verso il polo più vicino.</p>
     <div class="pole">${escape(s.poles[0])}</div>
     <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(word)}<i aria-hidden="true"></i></button>`).join('')}</div>

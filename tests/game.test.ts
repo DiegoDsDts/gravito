@@ -64,13 +64,14 @@ test('Rotazione, totale, conferme duplicate e riservatezza', () => {
     assert.deepEqual(state.results, [])
     game.submit(c, state.roundId, [...'gfedcab'])
     assert.equal(state.phase, 'revealing')
-    assert.deepEqual(nextReveals(state), [0,6])
+    assert.deepEqual(nextReveals(state), [0])
+    assert.equal(game.reveal(a, state.roundId, 6, 0), false)
     assert.equal(game.reveal(b, state.roundId, 0, 0), false)
     assert.equal(game.reveal(a, 'stale', 0, 0), false)
     assert.equal(game.reveal(a, state.roundId, 1, 0), false)
     game.next()
     assert.equal(game.state.roundId, state.roundId)
-    const sequence = turn % 2 ? [6,0,5,1,4,2,3] : [0,6,1,5,2,4,3]
+    const sequence = [0,6,1,5,2,4,3]
     for (const [step, position] of sequence.entries()) {
       if (step) {
         assert.deepEqual(nextReveals(state), [position])

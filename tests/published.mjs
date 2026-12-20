@@ -76,7 +76,7 @@ await check('PeerJS Cloud', async (context, host) => {
   await host.getByRole('button', { name: 'Conferma', exact: true }).click()
   await expect(guest.locator('.reveal-card')).toHaveCount(14)
   await expect(guest.locator('.card-front').filter({ hasText: /./ })).toHaveCount(0)
-  for (const position of [7,1,6,2,5,3,4]) {
+  for (const position of [1,7,2,6,3,5,4]) {
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
   for (const client of [guest,host]) {

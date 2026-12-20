@@ -36,7 +36,7 @@ button:disabled { opacity: .42; cursor: default }
 input, select, .outline { border: 1px solid var(--line); background: var(--card) }
 input { width: 100%; padding: 15px 16px; height: 54px }
 input::placeholder { color: #87837b }
-.primary, .outline, #copy, #help, nav, #brand, .row, header, .divider, .status {
+.primary, .outline, #copy, nav, #brand, .row, header, .divider, .status {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -57,8 +57,6 @@ input::placeholder { color: #87837b }
 }
 header, .row { justify-content: space-between }
 header { height: 82px; padding: 0 5%; color: var(--muted); font-size: 14px }
-#help { gap: 8px; margin-right: -12px }
-#help span { font-size: 13px; font-weight: bold; border-radius: 50%; border: 1.5px solid; width: 18px; height: 18px; line-height: 16px }
 #brand:has(.logo) { font: bold 25px var(--serif); color: var(--ink); letter-spacing: -1px }
 #brand .logo { width: 72px }
 .status { gap: 8px }
@@ -162,6 +160,17 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
 .person button { padding: 0; min-height: 22px; color: #903e27 }
 .board { max-width: 470px; margin: 1svh auto 0; --gap: clamp(4px, .75svh, 8px) }
 .board .row { font-size: 14px; flex-wrap: wrap }
+.master-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #e2e8ef;
+  color: #2e4257;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.waiting .master-badge { margin: 0 0 10px }
 .board p { margin: 12px 0 18px }
 .pole { border-radius: 12px; font: 24px var(--serif); color: white; background: var(--slate); padding: 12px 4px }
 .bottom { background: var(--clay); color: #241814 }
@@ -187,7 +196,8 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
 .sr { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
 .results { max-width: 920px; margin-top: 2vh }
 #room-code { font-size: .92em; font-weight: bold; letter-spacing: .08em; color: var(--ink) }
-#help { white-space: nowrap }
+#help, #leave { white-space: nowrap }
+#leave { font-weight: 600 }
 .confirm-order { width: fit-content; margin-inline: auto; padding-inline: 25px; background: #425b74 }
 @media (hover:hover) {
   .confirm-order:enabled:hover { background: #344c63 }
@@ -205,11 +215,13 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
   margin: 8px 0;
   padding-bottom: 4px;
 }
-.reveal-board { margin: 0; min-width: 0; background: var(--paper) }
+.reveal-board { margin: 0; min-width: 0; padding: 4px; background: var(--paper) }
 .reveal-board.is-master {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
+  border-radius: 10px;
+  background: #e3e7ec;
   box-shadow: 4px 0 var(--paper);
 }
 .board-player {
@@ -221,6 +233,8 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
 }
 .board-player b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .board-player small { font-size: 12px; min-height: 15px }
+.is-master .board-player { color: #2e4257 }
+.is-master .board-player small { color: inherit; font-weight: 600 }
 .board-cards { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px }
 .reveal-card { height: 46px; position: relative; perspective: 700px }
 .card-faces {
@@ -295,7 +309,6 @@ select { padding: 6px 12px; margin: 0 0 4px 6px }
   header { height: 64px; padding: 0 18px }
   nav { gap: 2px }
   nav button { padding: 6px; font-size: 13px }
-  #help { margin-right: -6px }
   #brand:has(.logo) { font-size: 22px }
   #brand .logo { display: none }
   .home { margin-top: clamp(25px, calc(43svh - 265px), 140px) }

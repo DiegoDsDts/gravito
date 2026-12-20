@@ -72,7 +72,7 @@ for (const count of [2,3,4]) {
       for (const page of pages) {
         await expect(page.locator('.reveal-card')).toHaveCount(count * 7)
         await expect(page.locator('.card-front').filter({ hasText: /./ })).toHaveCount(0)
-        await expect(page.locator('.reveal-action:visible')).toHaveCount(page === master ? 2 : 0)
+        await expect(page.locator('.reveal-action:visible')).toHaveCount(page === master ? 1 : 0)
       }
       const boards = host.locator('.reveal-boards')
       if (count > 2) {
@@ -82,7 +82,7 @@ for (const count of [2,3,4]) {
         expect((await masterBoard.boundingBox())!.x).toBeCloseTo(viewport.x, 0)
         expect(await boards.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
       }
-      const sequence = turn % 2 ? [7,1,6,2,5,3,4] : [1,7,2,6,3,5,4]
+      const sequence = [1,7,2,6,3,5,4]
       for (const [step, card] of sequence.entries()) {
         await master.getByRole('button', { name: 'Scopri carta ' + card }).click()
         await expect(host.locator('.is-revealed')).toHaveCount((step + 1) * count)
@@ -153,11 +153,11 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
   await expect(host.getByRole('button', { name: hostLabel! })).toBeVisible()
   await expect(guest.getByText('Aspettiamo gli altri')).toBeVisible()
   await host.getByRole('button', { name: 'Conferma', exact: true }).click()
-  await host.getByRole('button', { name: 'Scopri carta 7' }).click()
+  await host.getByRole('button', { name: 'Scopri carta 1' }).click()
   await expect(guest.locator('.is-revealed')).toHaveCount(2)
   await host.reload()
   await expect(host.locator('.is-revealed')).toHaveCount(2)
-  for (const position of [1,6,2,5,3,4]) {
+  for (const position of [7,2,6,3,5,4]) {
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
   await expect(guest.locator('.is-revealed')).toHaveCount(14)
