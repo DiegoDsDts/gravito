@@ -125,6 +125,9 @@ for (const count of [2,3,4]) {
     }
     if (count === 2) {
       await expect(host.locator('.round-outcome')).toHaveText('Punteggio totale · 24')
+      await host.setViewportSize({ width: 320, height: 740 })
+      const exit = (await host.locator('#leave').boundingBox())!
+      expect(exit.x + exit.width).toBeLessThanOrEqual(320)
     } else {
       await expect(host.locator('.round-outcome')).toHaveText('Parità · ' + names.slice(1, count).join(', '))
       const totals = Array(count - 1).fill(String(12 + 24 * (count - 1))).concat(String(12 * count))

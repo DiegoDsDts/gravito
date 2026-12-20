@@ -349,6 +349,10 @@ header:has(#ranking-open:not([hidden])) {
   .pole { font-size: 21px }
   #cards button { font-size: 18px; height: clamp(36px, calc((100svh - 338px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 7), 62px) }
 }
+@media(max-width:360px) {
+  header:has(#ranking-open:not([hidden])) { padding-inline: 12px; gap: 4px }
+  header:has(#ranking-open:not([hidden])) nav button { padding-inline: 4px }
+}
 @media(max-height:700px) {
   header { height: 48px }
   .board { margin-top: 0 }
