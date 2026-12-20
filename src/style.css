@@ -93,23 +93,30 @@ dialog .row button { width: auto; margin: 0 0 0 auto; padding: 12px 24px }
 .panel { max-width: 410px }
 .waiting .logo { width: 152px; margin-bottom: 20px }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.identity, .waiting) .logo circle:not(:first-child, :last-child) {
-    animation: logo-wave var(--logo-period) ease-in-out infinite;
-    animation-delay: calc(var(--dot) * 125ms);
+  .identity { --logo-period: 5.2s; --drift: 3px; --dot-range: 2px }
+  .waiting { --logo-period: 3.8s; --drift: 5px; --dot-range: 3px }
+  :is(.identity, .waiting) .logo g {
+    animation: logo-sway var(--logo-period) ease-in-out infinite alternate;
   }
-  .identity { --logo-period: 4.8s; --logo-lift: -4px }
-  .waiting { --logo-period: 2.4s; --logo-lift: -8px }
-  .logo circle:nth-child(2) { --dot: 0 }
-  .logo circle:nth-child(3) { --dot: 1 }
-  .logo circle:nth-child(4) { --dot: 2 }
-  .logo circle:nth-child(5) { --dot: 3 }
-  .logo circle:nth-child(6) { --dot: 4 }
-  .logo circle:nth-child(7) { --dot: 5 }
-  .logo circle:nth-child(8) { --dot: 6 }
+  /* The closest resting gap is 7.5 SVG units. Independent travel uses at most 6. */
+  :is(.identity, .waiting) .logo g > circle {
+    animation: logo-wander var(--dot-period) ease-in-out var(--phase) infinite alternate;
+  }
+  .logo g > :nth-child(1) { --dot-period: 2.1s; --phase: -.8s }
+  .logo g > :nth-child(2) { --dot-period: 2.8s; --phase: -2.3s }
+  .logo g > :nth-child(3) { --dot-period: 1.9s; --phase: -.1s }
+  .logo g > :nth-child(4) { --dot-period: 2.5s; --phase: -1.6s }
+  .logo g > :nth-child(5) { --dot-period: 2.3s; --phase: -2.1s }
+  .logo g > :nth-child(6) { --dot-period: 3s; --phase: -.5s }
+  .logo g > :nth-child(7) { --dot-period: 2.6s; --phase: -1.9s }
 }
-@keyframes logo-wave {
-  0%, 42%, 100% { transform: translateY(0) }
-  21% { transform: translateY(var(--logo-lift)) }
+@keyframes logo-sway {
+  from { transform: translateX(calc(-1 * var(--drift))) }
+  to { transform: translateX(var(--drift)) }
+}
+@keyframes logo-wander {
+  from { transform: translateX(calc(-1 * var(--dot-range))) }
+  to { transform: translateX(var(--dot-range)) }
 }
 #copy { font-size: 32px; gap: 15px; margin: 10px auto 38px; letter-spacing: .06em; user-select: text }
 select { padding: 6px 12px; margin: 0 0 4px 6px }

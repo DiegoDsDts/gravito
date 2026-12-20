@@ -199,10 +199,14 @@ function sorting(s: State, self: Player, master: Player) {
   }
   if (self.ready) {
     const waiting = s.players.filter(p => !p.ready)
-    show(`<section class="panel waiting">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
-      <h2>Ordine confermato</h2><p>In attesa di</p>
-      ${waiting.map(p => `<div class="person">${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')}
-      <div id="interrupt"></div></section>`)
+    if (fresh || !main.querySelector('.waiting')) {
+      show(`<section class="panel waiting">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
+        <h2>Aspettiamo gli altri</h2>
+        <div id="waiting-players"></div><div id="interrupt"></div>
+      </section>`)
+    }
+    $('#waiting-players').innerHTML = waiting.map(p =>
+      `<div class="person">${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')
     return
   }
   // Other players' confirmations must not replace a board under the pointer.

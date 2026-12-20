@@ -1,11 +1,13 @@
 <svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282 60">
   <circle cx="30" cy="30" r="30" fill="#64748B"/>
-  <circle cx="78" cy="30" r="6" fill="#718095"/>
-  <circle cx="97" cy="30" r="5.5" fill="#81818b"/>
-  <circle cx="118" cy="30" r="5" fill="#908084"/>
-  <circle cx="141" cy="30" r="4.5" fill="#9b8078"/>
-  <circle cx="164" cy="30" r="5" fill="#ac806e"/>
-  <circle cx="185" cy="30" r="5.5" fill="#b88066"/>
-  <circle cx="204" cy="30" r="6" fill="#c17e60"/>
+  <g>
+    <circle cx="78" cy="30" r="6" fill="#718095"/>
+    <circle cx="97" cy="30" r="5.5" fill="#81818b"/>
+    <circle cx="118" cy="30" r="5" fill="#908084"/>
+    <circle cx="141" cy="30" r="4.5" fill="#9b8078"/>
+    <circle cx="164" cy="30" r="5" fill="#ac806e"/>
+    <circle cx="185" cy="30" r="5.5" fill="#b88066"/>
+    <circle cx="204" cy="30" r="6" fill="#c17e60"/>
+  </g>
   <circle cx="252" cy="30" r="30" fill="#C47B58"/>
 </svg>
