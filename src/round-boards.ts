@@ -2,8 +2,7 @@ import { escape } from './markup'
 import { nextReveals } from './reveal-order'
 import { pointsFromDistance } from './scoring'
 import type { State } from './protocol'
-
-const gapColors = ['#9bd0a7', '#bfd68d', '#e3d581', '#f0be7b', '#efa384', '#e98c83', '#dc767a']
+import { colorForGap } from './card-colors'
 
 function boardMarkup(name: string, master: boolean) {
   return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${escape(name)}">
@@ -57,7 +56,7 @@ export class RoundBoards {
         const front = card.querySelector<HTMLElement>('.card-front')!
         const master = id === state.master
         const gap = Math.abs(positions[id] - masterPosition)
-        front.style.backgroundColor = gapColors[master ? bestGap : gap]
+        front.style.backgroundColor = colorForGap(master ? bestGap : gap)
         front.innerHTML = `<span>${escape(word)}</span>${master ? '' :
           `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? 'Nessun punto perso' : `${gap} ${gap === 1 ? 'punto perso' : 'punti persi'}`}</span>`}`
         front.removeAttribute('aria-hidden')

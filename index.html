@@ -41,13 +41,27 @@
   </dialog>
   <dialog id="rules" aria-labelledby="rules-title">
     <h2 id="rules-title">Regolamento</h2>
-    <p>Crea una stanza e condividi il codice. Ognuno gioca dal proprio dispositivo. L’host sceglie quanti turni giocare e tiene aperta la stanza.</p>
-    <p><b>Ordina le sette parole</b> trascinandole verso il polo a cui le associ di più. Con la tastiera usa le frecce ↑ e ↓ su una carta. Conferma in segreto.</p>
-    <p><b>Il Master cambia a ogni turno.</b> Quando tutti hanno confermato, il Master scopre le carte partendo dalla 1 e alternando i due estremi verso il centro, nell’ordine 1, 7, 2, 6, 3, 5, 4. La stessa parola si scopre sulla plancia di tutti. È il momento migliore per raccontarvi a voce perché avete scelto quelle posizioni, a partire dal Master.</p>
-    <p>Le carte vanno dal verde, quando la posizione coincide con quella del Master, al rosso, per lo scarto massimo. Il numero sulla carta indica lo scarto in posizioni.</p>
-    <p>La Distanza è la somma degli scarti delle sette parole. Sottraila da 24 per ottenere il punteggio del turno. Con 24 punti gli ordini coincidono. Il Master riceve il punteggio più alto tra quelli degli altri giocatori.</p>
-    <p>Il riepilogo confronta tutte le coppie. La più affine è quella con lo scarto complessivo più basso tra i due ordini, anche se nessuno dei due è il Master. Questo confronto non assegna punti in classifica.</p>
-    <p>Vince chi accumula più punti. In due condividete il punteggio e cercate di avvicinarvi insieme al massimo.</p>
+    <section class="rule-section" aria-label="Le regole del gioco">
+      <p>In Gravito cerchi di indovinare come il Master assocerà sette parole a due poli.</p>
+      <h3>1. Ordinate le parole</h3>
+      <p>A ogni turno tutti ricevono gli stessi due poli e le stesse sette parole. Mettete le parole che associate di più al primo polo in alto e quelle che associate al secondo in basso. Anche il Master gioca. Ognuno sceglie in segreto.</p>
+      <h3>2. Scoprite le carte</h3>
+      <p>Quando tutti hanno confermato, il Master scopre le proprie carte nell’ordine 1, 7, 2, 6, 3, 5, 4. A ogni carta si scopre la stessa parola su tutte le plance. Prima di continuare, raccontatevi a voce perché l’avete messa lì, a partire dal Master.</p>
+      <h3>3. Calcolate i punti</h3>
+      <p>Ogni giocatore parte da 24 punti e ne perde uno per ogni posizione di scarto rispetto al Master, sommandole per tutte e sette le parole. Se una parola è al terzo posto per te e al quinto per il Master, perdi 2 punti. Con due ordini identici ottieni 24 punti. Il Master prende il miglior punteggio ottenuto dagli altri in quel turno.</p>
+      <p>Il ruolo di Master passa al giocatore successivo a ogni turno. Vince chi accumula più punti. Se siete in due, il punteggio è condiviso e l’obiettivo è fare più punti possibile insieme.</p>
+      <h3>La coppia più affine</h3>
+      <p>A fine turno si confrontano gli ordini di tutte le coppie. La più affine è quella con lo scarto complessivo più basso. Se più coppie condividono il miglior risultato, nessuna viene evidenziata. L’affinità non assegna punti in classifica.</p>
+    </section>
+    <section class="rule-section" aria-labelledby="app-guide-title">
+      <h2 id="app-guide-title">Come usare l’app</h2>
+      <h3>Entrare in partita</h3>
+      <p>Una persona crea la stanza e condivide il codice a sei cifre. Tutti gli altri entrano dal proprio dispositivo. L’host sceglie il numero di turni e può attivare <b>Poli casuali</b> per pescare due poli separati. Con le coppie classiche si pesca una coppia già formata. In entrambi i casi la posizione dei poli è casuale.</p>
+      <h3>Giocare</h3>
+      <p>Trascina le parole o spostale con le frecce ↑ e ↓ dopo aver selezionato una carta con la tastiera. Poi premi <b>Conferma</b>. Nelle plance, il verde indica una posizione coincidente e il rosso lo scarto massimo. Il bollino mostra i punti persi su quella parola. Apri la classifica dalla barra in alto e tocca la coppia più affine nel riepilogo per confrontare i due ordini. Se giochi da solo, puoi scegliere l’allenamento senza punteggio.</p>
+      <h3>Se qualcuno perde la connessione</h3>
+      <p>L’host tiene questa pagina aperta per tutta la partita, anche quando il Master è un’altra persona. Se perdi la rete, torna alla stessa scheda e aspetta il rientro automatico. Se compare <b>Riconnetti</b>, premilo. Una ricarica nella stessa scheda riprende la sessione salvata. Se la sessione dell’host viene persa, occorre creare una nuova stanza.</p>
+    </section>
     <form method="dialog"><button class="primary">Ho capito</button></form>
   </dialog>
   <dialog id="confirm"><h2></h2><p></p><form method="dialog" class="row"><button value="cancel">Annulla</button><button class="primary" value="ok"></button></form></dialog>

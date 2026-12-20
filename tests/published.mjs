@@ -3,7 +3,7 @@ import { chromium, expect } from '@playwright/test'
 
 const url = 'https://diegodsdts.github.io/gravito/'
 const notice = text => console.log('::notice::' + text)
-async function check(name, run) {
+async function check(name, run, required = true) {
   let context
   try {
     context = await chromium.launchPersistentContext('', { channel: 'chrome', headless: false, viewport: null })
@@ -17,8 +17,8 @@ async function check(name, run) {
     notice(name + ' · Verifica riuscita')
   } catch (error) {
     const message = error.message.replaceAll('\n', ' ').slice(0, 500)
-    console.error('::error::' + name + ' · ' + message)
-    process.exitCode = 1
+    console.error((required ? '::error::' : '::warning::') + name + ' · ' + message)
+    if (required) process.exitCode = 1
   } finally {
     await context?.close()
   }
@@ -99,7 +99,113 @@ await check('PeerJS Cloud', async (context, host) => {
   await expect(comparison.getByRole('region', { name: 'Ada' }).locator('li')).toHaveText(adaOrder)
   await expect(comparison.getByRole('region', { name: 'Bruno' }).locator('li')).toHaveText(brunoOrder)
   await expect(comparison).not.toContainText('punti')
+  for (const [name, order, other] of [['Ada', adaOrder, brunoOrder], ['Bruno', brunoOrder, adaOrder]]) {
+    const cards = comparison.getByRole('region', { name }).locator('li')
+    for (const [i, word] of order.entries()) {
+      const expected = i === other.indexOf(word) ? 'rgb(155, 208, 167)' : 'rgb(191, 214, 141)'
+      await expect(cards.nth(i)).toHaveCSS('background-color', expected)
+    }
+  }
   await comparison.getByRole('button', { name: 'Chiudi' }).click()
   await expect(comparison).toBeHidden()
   await guest.close()
 })
+
+async function createRoom(host, rounds) {
+  await host.fill('#name', 'Host')
+  await host.click('main .primary')
+  const code = await host.locator('#copy b').innerText()
+  await host.selectOption('select', String(rounds))
+  return code
+}
+
+async function joinRoom(page, name, code) {
+  await page.goto(url)
+  await page.fill('#name', name)
+  await page.click('#join')
+  await page.fill('#code', code)
+  await page.click('main .primary')
+  await expect(page.locator('#copy b')).toHaveText(code, { timeout: 22000 })
+}
+
+const confirmOrder = page => page.getByRole('button', { name: 'Conferma', exact: true })
+async function revealRound(master) {
+  for (const position of [1, 7, 2, 6, 3, 5, 4]) {
+    await master.getByRole('button', { name: 'Scopri carta ' + position }).click()
+  }
+}
+
+await check('Partita con 10 giocatori', async (context, host) => {
+  const code = await createRoom(host, 2)
+  const guests = []
+  for (let i = 0; i < 9; i++) guests.push(await context.browser().newPage())
+  const firstGuest = guests[0]
+  await firstGuest.addInitScript(() => {
+    const createChannel = RTCPeerConnection.prototype.createDataChannel
+    RTCPeerConnection.prototype.createDataChannel = function (...args) {
+      return (window.testChannel = createChannel.apply(this, args))
+    }
+  })
+  await joinRoom(firstGuest, 'Giocatore 1', code)
+  await Promise.all(guests.slice(1).map((page, i) => joinRoom(page, 'Giocatore ' + (i + 2), code)))
+  await expect(host.getByText('Giocatori (10)', { exact: true })).toBeVisible()
+  notice('Dieci giocatori connessi alla stessa stanza')
+
+  await host.getByText('Inizia partita').click()
+  await firstGuest.locator('#cards button').first().press('ArrowDown')
+  const draft = await firstGuest.locator('#cards button').first().getAttribute('aria-label')
+  await firstGuest.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await firstGuest.context().setOffline(true)
+  await firstGuest.evaluate(() => window.testChannel.close())
+  await expect(host.locator('#interrupt')).toContainText('Offline · Giocatore 1')
+  await firstGuest.reload()
+  await expect(firstGuest.locator('#notice')).toContainText('Sei offline')
+  await firstGuest.context().setOffline(false)
+  await expect(firstGuest.getByRole('button', { name: draft, exact: true })).toBeVisible({ timeout: 22000 })
+  await expect(host.locator('#interrupt')).toBeEmpty()
+  notice('Ospite rientrato dopo una perdita di rete con la bozza conservata')
+
+  const players = [host, ...guests]
+  await Promise.all(players.map(page => confirmOrder(page).click()))
+  await revealRound(host)
+  for (const page of players) await expect(page.locator('.reveal-card.is-revealed')).toHaveCount(70)
+  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+  await host.getByRole('button', { name: 'Prossimo turno' }).click()
+
+  await expect(firstGuest.locator('main .master-badge')).toHaveText('Sei il Master')
+  await Promise.all(guests.map(page => confirmOrder(page).click()))
+  await expect(firstGuest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await host.reload()
+  await expect(host.locator('#room-code')).toHaveText(code)
+  await expect(confirmOrder(host)).toBeVisible({ timeout: 22000 })
+  await expect(firstGuest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await expect(host.locator('#interrupt')).toBeEmpty({ timeout: 22000 })
+  await confirmOrder(host).click()
+  await revealRound(firstGuest)
+  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+  for (const page of players) {
+    await expect(page.locator('main .ranking-list .person')).toHaveCount(10)
+    await expect(page.getByText('Classifica finale', { exact: true })).toBeVisible()
+  }
+  notice('Due turni conclusi da tutti, con ricarica dell’host e Master ruotato')
+  await Promise.all(guests.map(page => page.close()))
+})
+
+await check('Connessione tramite relay TURN', async (context, host) => {
+  const code = await createRoom(host, 1)
+  const guest = await context.browser().newPage()
+  try {
+    await guest.addInitScript(() => {
+      const NativePeerConnection = RTCPeerConnection
+      window.RTCPeerConnection = class extends NativePeerConnection {
+        constructor(config) {
+          super({ ...config, iceTransportPolicy: 'relay' })
+        }
+      }
+    })
+    await joinRoom(guest, 'Ospite relay', code)
+    notice('Ospite connesso usando solo candidati relay')
+  } finally {
+    await guest.close()
+  }
+}, false)

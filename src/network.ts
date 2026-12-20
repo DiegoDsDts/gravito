@@ -28,6 +28,8 @@ function send(connection: DataConnection, msg: Request | Reply) {
   if (connection.open) connection.send(msg)
 }
 
+const heartbeatTimeout = 45000
+
 const hostId = (code: string) => 'gravito-v2-' + code
 
 export class Room {
@@ -41,6 +43,7 @@ export class Room {
   private retry?: number
   private attempts = 0
   private connected = false
+  private waitingForNetwork = false
   private token: string
   private recovering: boolean
   private restoringHost: boolean
@@ -62,11 +65,11 @@ export class Room {
   get hosting() { return !!this.game }
 
   open() {
+    this.waitingForNetwork = !navigator.onLine
+    if (this.waitingForNetwork) return
     this.attempts++
     const peer = this.peer = this.hosting ? new Peer(hostId(this.code), options) : new Peer(options)
-    this.retry = window.setTimeout(() => {
-      if (!this.connected) this.lost('Connessione scaduta. Verifica la rete e riprova.')
-    }, 14000)
+    this.startTimeout('Connessione scaduta. Verifica la rete e riprova.')
     peer.on('open', () => {
       if (this.peer !== peer) return
       if (this.game) {
@@ -98,6 +101,13 @@ export class Room {
     })
   }
 
+  private startTimeout(reason: string) {
+    clearTimeout(this.retry)
+    this.retry = window.setTimeout(() => {
+      if (!this.connected) this.lost(reason)
+    }, 14000)
+  }
+
   private ready() {
     clearTimeout(this.retry)
     this.attempts = 0
@@ -109,16 +119,17 @@ export class Room {
       if (this.game) {
         if (this.peer?.disconnected && !this.peer.destroyed) this.peer.reconnect()
         for (const [id, link] of this.links) {
-          if (Date.now() - link.lastSeen > 30000) this.drop(id, link)
+          if (Date.now() - link.lastSeen > heartbeatTimeout) this.drop(id, link)
         }
       } else if (this.upstream) {
-        if (Date.now() - this.upstream.lastSeen > 25000) this.lost('L’host non risponde.')
+        if (Date.now() - this.upstream.lastSeen > heartbeatTimeout) this.lost('L’host non risponde.')
         else send(this.upstream.connection, { type: 'ping' })
       }
     }, 5000)
   }
 
   private connect(peer: Peer) {
+    this.startTimeout('L’host non risponde. Controlla che la stanza sia aperta. Se il problema continua, prova un’altra rete.')
     const connection = peer.connect(hostId(this.code), { reliable: true, serialization: 'json' })
     const link = this.upstream = { connection, lastSeen: Date.now() }
     connection.on('open', () => send(connection, { type: 'join', name: this.name, token: this.token }))
@@ -152,6 +163,16 @@ export class Room {
       this.events.notice('Connessione interrotta. Riconnessione in corso…')
       this.retry = window.setTimeout(() => this.open(), 2000)
     } else this.events.failed(reason)
+  }
+
+  resumeConnection() {
+    if (this.waitingForNetwork) {
+      this.open()
+    } else if (this.game && this.connected && this.peer?.disconnected && !this.peer.destroyed) {
+      this.peer.reconnect()
+    } else if (this.upstream) {
+      send(this.upstream.connection, { type: 'ping' })
+    }
   }
 
   private accept(connection: DataConnection) {
@@ -260,6 +281,7 @@ export class Room {
     clearInterval(this.timer)
     clearTimeout(this.retry)
     this.connected = false
+    this.waitingForNetwork = false
     this.upstream = undefined
     const peer = this.peer
     this.peer = undefined

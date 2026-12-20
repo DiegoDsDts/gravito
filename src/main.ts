@@ -5,6 +5,7 @@ import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
 import { closestPair, compareNames, rankingFor } from './scoring'
 import { rankingMarkup } from './ranking'
+import { colorForGap } from './card-colors'
 import { escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
@@ -113,7 +114,6 @@ function connect(saved?: SavedRoom) {
   }, saved)
   message('')
   header()
-  if (!navigator.onLine && saved) return retryRoom(saved, '')
   show('<section><h2>Connessione in corso…</h2><button class="back">Annulla</button></section>')
   $('.back').onclick = exitRoom
   room.open()
@@ -313,11 +313,15 @@ function showPairComparison(state: State, players: Player[]) {
   dialog.dataset.roundId = state.roundId
   $('#pair-content').innerHTML = `<div class="pole">${escape(state.poles[0])}</div>
     <div class="pair-boards">
-      ${players.map(player => {
+      ${players.map((player, index) => {
         const { order } = state.results.find(result => result.id === player.id)!
+        const otherOrder = state.results.find(result => result.id === players[1 - index].id)!.order
         return `<section class="pair-board" aria-label="${escape(player.name)}">
           <h3>${escape(player.name)}</h3>
-          <ol class="board-cards">${order.map(word => `<li>${escape(word)}</li>`).join('')}</ol>
+          <ol class="board-cards">${order.map((word, position) => {
+            const gap = Math.abs(position - otherOrder.indexOf(word))
+            return `<li style="background-color:${colorForGap(gap)}">${escape(word)}</li>`
+          }).join('')}</ol>
         </section>`
       }).join('')}
     </div>
@@ -387,7 +391,12 @@ for (const dialog of document.querySelectorAll('dialog')) {
   }
 }
 
-window.onoffline = window.ononline = () => { header(); message(notice) }
+window.onoffline = () => { header(); message(notice) }
+window.ononline = () => {
+  header()
+  message(notice)
+  room?.resumeConnection()
+}
 window.onpagehide = () => room?.disconnect()
 window.onpageshow = event => {
   if (event.persisted && room) location.reload()
