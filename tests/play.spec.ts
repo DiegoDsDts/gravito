@@ -59,6 +59,12 @@ for (const count of [2,3,4]) {
         expect(await page.locator('#cards button').allTextContents()).toEqual(await host.locator('#cards button').allTextContents())
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
+      if (turn === 0) {
+        const guest = pages[1]
+        await guest.getByRole('button', { name: 'Classifica', exact: true }).click()
+        await expect(guest.locator('#ranking-dialog .person b')).toHaveText(Array(count).fill('0'))
+        await guest.getByRole('button', { name: 'Chiudi', exact: true }).click()
+      }
       await drag(host)
       await host.getByRole('button', { name: 'Conferma', exact: true }).click()
       await expect(host.getByText('Aspettiamo gli altri')).toBeVisible()
@@ -90,12 +96,12 @@ for (const count of [2,3,4]) {
         await expect(host.locator('.card-front').getByText(word, { exact: true })).toHaveCount(count)
         if (step < 6) {
           await expect(master.locator('.reveal-action:visible')).toHaveCount(1)
-          await expect(host.locator('#round-summary')).toBeEmpty()
+          await expect(host.locator('#recap-controls')).toBeEmpty()
         }
       }
       for (const page of pages) {
         await expect(page.locator('.is-revealed')).toHaveCount(count * 7)
-        await expect(page.locator('.is-master small')).toHaveText('Master · ' + (turn === 0 || count===2 ? 12 : 24) + ' / 24 punti')
+        await expect(page.locator('.is-master .round-points')).toHaveText((turn === 0 || count===2 ? 12 : 24) + ' punti')
         const players = page.locator('.reveal-board:not(.is-master)')
         for (const [i, name] of names.slice(0, count).entries()) {
           if (i === turn) continue
@@ -105,14 +111,24 @@ for (const count of [2,3,4]) {
         }
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
+      await expect(host.locator('main .ranking-list')).toHaveCount(0)
+      await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+      for (const page of pages) {
+        await expect(page.locator('#summary-title')).toHaveText('Riepilogo del turno')
+        if (count === 4) {
+          await expect(page.locator('.affinity')).toHaveText(/Nessuna coppia è stata più affine/)
+        } else {
+          await expect(page.locator('.affinity-names')).toHaveText(count === 2 ? 'Ada e Bruno' : 'Bruno e Carla')
+        }
+      }
       if (turn+1<count) await host.getByText('Prossimo turno').click()
     }
     if (count === 2) {
-      await expect(host.locator('#review-title')).toHaveText('Punteggio totale · 24')
+      await expect(host.locator('.round-outcome')).toHaveText('Punteggio totale · 24')
     } else {
-      await expect(host.locator('#review-title')).toHaveText('Parità · ' + names.slice(1, count).join(', '))
+      await expect(host.locator('.round-outcome')).toHaveText('Parità · ' + names.slice(1, count).join(', '))
       const totals = Array(count - 1).fill(String(12 + 24 * (count - 1))).concat(String(12 * count))
-      await expect(host.locator('#round-summary .person b')).toHaveText(totals)
+      await expect(host.locator('.round-summary .person b')).toHaveText(totals)
     }
     await host.getByText('Torna alla stanza').click()
     for (const page of pages) await expect(page.locator('#copy')).toBeVisible()
@@ -161,11 +177,15 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
   await expect(guest.locator('.is-revealed')).toHaveCount(14)
-  const scores = ['Master · 14 / 24 punti','14 / 24 punti']
-  await expect(host.locator('.board-player small')).toHaveText(scores)
+  const scores = ['14 punti','14 punti']
+  await expect(host.locator('.round-points')).toHaveText(scores)
   await host.reload()
-  await expect(host.locator('.board-player small')).toHaveText(scores)
-  await expect(guest.locator('.board-player small')).toHaveText(scores)
+  await expect(host.locator('.round-points')).toHaveText(scores)
+  await expect(guest.locator('.round-points')).toHaveText(scores)
+  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+  await expect(guest.locator('#summary-title')).toBeVisible()
+  await guest.reload()
+  await expect(guest.locator('.affinity-names')).toHaveText('Ada e Bruno')
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await host.reload()

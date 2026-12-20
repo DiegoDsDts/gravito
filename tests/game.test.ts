@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { distance, Game } from '../src/engine'
+import { Game } from '../src/engine'
 import { isRequest } from '../src/protocol'
 import { nextReveals } from '../src/reveal-order'
-import { pointsFromDistance } from '../src/scoring'
+import { distance, closestPair, pointsFromDistance, rankingFor } from '../src/scoring'
 
 const words = [...'abcdefg']
 const deck = { words, pairs: [['A', 'B'] as [string, string]] }
@@ -78,6 +78,7 @@ test('Rotazione, totale, conferme duplicate e riservatezza', () => {
         assert.equal(game.reveal(a, state.roundId, position, step - 1), false)
       }
       assert.equal(state.results.length, 0)
+      assert.equal(rankingFor(state).reduce((sum, player) => sum + player.points, 0), 44 * turn)
       assert.equal(game.reveal(a, state.roundId, position, step), true)
       assert.equal(state.revealed?.length, step + 1)
       assert.equal(state.revealed?.[step].positions[a], position)
@@ -124,4 +125,13 @@ test('Le coppie classiche possono invertirsi e i poli casuali possono provenire 
     game.next()
     assert.deepEqual(game.state.poles, expected)
   }
+})
+
+test('L’affinità confronta anche le coppie senza Master e non sceglie in caso di parità', () => {
+  const master = { id: 'ada', order: words, distance: 0 }
+  const guest = { id: 'bruno', order: [...words].reverse(), distance: 24 }
+  const otherGuest = { ...guest, id: 'carla' }
+  assert.deepEqual(closestPair([master, guest]), { ids: ['ada', 'bruno'], points: 0 })
+  assert.deepEqual(closestPair([master, guest, otherGuest]), { ids: ['bruno', 'carla'], points: 24 })
+  assert.equal(closestPair([master, guest, otherGuest, { ...guest, id: 'dario' }]), undefined)
 })

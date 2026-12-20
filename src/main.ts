@@ -3,7 +3,8 @@ import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
-import { pointsFromDistance } from './scoring'
+import { closestPair, rankingFor } from './scoring'
+import { rankingMarkup } from './ranking'
 import { escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
@@ -17,6 +18,7 @@ const confirmLabel = `Conferma <svg width="19" height="19" viewBox="0 0 24 24" f
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>`
 const offline = 'Sei offline. Per giocare con gli altri serve una connessione a Internet.'
 let room: Room | undefined
+let currentState: State | undefined
 let displayName = sessionStorage.getItem('name') || ''
 let code = ''
 let notice = ''
@@ -46,6 +48,7 @@ function header() {
 function home(error = '', joining = false) {
   room?.disconnect()
   room = undefined
+  updateRanking(undefined)
   boardId = ''
   header()
   message(error)
@@ -253,7 +256,7 @@ function roundReview(s: State, me: string) {
       <div class="pole">${escape(s.poles[0])}</div>
       <div class="reveal-boards" tabindex="0" role="region" aria-label="Plance del turno"></div>
       <div class="pole bottom">${escape(s.poles[1])}</div>
-      <div id="round-summary"></div>
+      <div id="recap-controls"></div>
       <div id="interrupt"></div>
     </section>`)
     roundBoards = new RoundBoards($('.reveal-boards'), s, (position, step) =>
@@ -262,20 +265,48 @@ function roundReview(s: State, me: string) {
   roundBoards.update(s, me)
   if (s.phase !== 'results') return
 
+  $('#review-title').textContent = 'Risultati del turno'
+  if (room!.hosting) {
+    $('#recap-controls').innerHTML = '<button class="primary">Riepilogo del turno</button>'
+    $('#recap-controls button').onclick = () => room?.showSummary(s.roundId)
+  } else {
+    $('#recap-controls').innerHTML = '<p class="muted">In attesa dell’host…</p>'
+  }
+}
+
+function roundSummary(s: State) {
   const end = s.turn === s.rounds
-  const ranking = s.players.map(p => ({ name: p.name, points: pointsFromDistance(p.total, s.turn) }))
-    .sort((a, b) => b.points - a.points)
+  const ranking = rankingFor(s)
   const winners = ranking.filter(p => p.points === ranking[0].points)
   const outcome = s.players.length === 2 ? 'Punteggio totale · ' + ranking[0].points :
     (winners.length > 1 ? 'Parità · ' : 'Vince ') + winners.map(p => escape(p.name)).join(', ')
-  $('#review-title').innerHTML = end ? outcome : 'Risultati del turno'
-  $('#round-summary').innerHTML = `<div class="panel">
+  const pair = closestPair(s.results)
+  const pairNames = pair?.ids.map(id => escape(s.players.find(p => p.id === id)!.name)).join(' e ')
+  show(`<section class="panel round-summary">
+    <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
+    <h2 id="summary-title">Riepilogo del turno</h2>
+    <div class="affinity">
+      <h3>Coppia più affine</h3>
+      ${pair ? `<p class="affinity-names">${pairNames}</p><p class="muted">${pair.points} punti di affinità</p>`
+        : '<p>Nessuna coppia è stata più affine delle altre.</p>'}
+    </div>
+    ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
     <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Punti totali</small></div>
-    ${ranking.map(p => `<div class="person row"><span>${escape(p.name)}</span><b>${p.points}</b></div>`).join('')}
+    ${rankingMarkup(ranking)}
     ${room!.hosting ? `<button class="primary" ${!end && s.players.some(p => !p.online) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
       : '<p class="muted">In attesa dell’host…</p>'}
-  </div>`
-  if (room!.hosting) $('#round-summary .primary').onclick = () => end ? room?.reset() : room?.next()
+    <div id="interrupt"></div>
+  </section>`)
+  if (room!.hosting) $('.round-summary .primary').onclick = () => end ? room?.reset() : room?.next()
+}
+
+function updateRanking(state: State | undefined) {
+  currentState = state
+  const available = !!state && state.players.length > 1
+  $('#ranking-open').hidden = !available
+  const dialog = $<HTMLDialogElement>('#ranking-dialog')
+  if (!available && dialog.open) dialog.close()
+  if (available && dialog.open) $('#ranking-content').innerHTML = rankingMarkup(rankingFor(state))
 }
 
 function trainingSummary(s: State) {
@@ -289,11 +320,13 @@ function trainingSummary(s: State) {
 }
 
 function render(state: State, me: string) {
+  updateRanking(state)
   if ($('#room-code').textContent !== room?.code) header()
   const master = state.players.find(p => p.id === state.master)!
   if (state.phase === 'lobby') return lobby(state, me)
   if (state.phase === 'sorting') sorting(state, state.players.find(p => p.id === me)!, master)
   else if (state.players.length === 1) return trainingSummary(state)
+  else if (state.phase === 'results' && state.summaryShown) roundSummary(state)
   else roundReview(state, me)
   const absent = state.players.filter(p => !p.online)
   const interrupt = $('#interrupt')
@@ -304,6 +337,11 @@ function render(state: State, me: string) {
   }
 }
 
+$('#ranking-open').onclick = () => {
+  if (!currentState) return
+  $('#ranking-content').innerHTML = rankingMarkup(rankingFor(currentState))
+  $<HTMLDialogElement>('#ranking-dialog').showModal()
+}
 $('#help').onclick = () => $<HTMLDialogElement>('#rules').showModal()
 $('#leave').onclick = () => confirmAction('Uscire dalla stanza?', room?.hosting ?
   'Sei l’host. La stanza verrà chiusa per tutti.' : 'Lascerai la partita in corso.', 'Esci', exitRoom)

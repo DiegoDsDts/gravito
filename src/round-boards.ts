@@ -1,13 +1,14 @@
 import { escape } from './markup'
 import { nextReveals } from './reveal-order'
-import { maxRoundPoints, pointsFromDistance } from './scoring'
+import { pointsFromDistance } from './scoring'
 import type { State } from './protocol'
 
 const gapColors = ['#9bd0a7', '#bfd68d', '#e3d581', '#f0be7b', '#efa384', '#e98c83', '#dc767a']
 
 function boardMarkup(name: string, master: boolean) {
   return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${escape(name)}">
-    <div class="board-player"><b title="${escape(name)}">${escape(name)}</b><small>${master ? 'Master' : ''}</small></div>
+    <div class="board-player"><b title="${escape(name)}">${escape(name)}</b><small>${master ? 'Master' : ''}</small>
+      <div class="round-points" hidden><strong></strong> <span>punti</span></div></div>
     <ol class="board-cards">
       ${Array.from({ length: 7 }, (_, i) => `<li class="reveal-card">
         <div class="card-faces">
@@ -73,8 +74,9 @@ export class RoundBoards {
       focus?.focus({ preventScroll: true })
     }
     for (const result of state.results) {
-      this.columns.get(result.id)!.querySelector('small')!.textContent =
-        (result.id === state.master ? 'Master · ' : '') + `${pointsFromDistance(result.distance)} / ${maxRoundPoints} punti`
+      const score = this.columns.get(result.id)!.querySelector<HTMLElement>('.round-points')!
+      score.querySelector('strong')!.textContent = String(pointsFromDistance(result.distance))
+      score.hidden = false
     }
   }
 }

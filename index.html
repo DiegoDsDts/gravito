@@ -17,12 +17,23 @@
     <div id="brand"></div>
     <nav>
       <button id="room-code" aria-label="Copia codice stanza" hidden></button>
+      <button id="ranking-open" aria-label="Classifica" title="Classifica" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 19h18M5 19v-7h4v7m1 0V5h4v14m1 0v-4h4v4"/>
+        </svg><span>Classifica</span>
+      </button>
       <button id="help">Regolamento</button>
       <button id="leave" hidden>Esci</button>
     </nav>
   </header>
   <div id="notice" role="status"></div>
   <main></main>
+  <dialog id="ranking-dialog" aria-labelledby="ranking-title">
+    <h2 id="ranking-title">Classifica</h2>
+    <div id="ranking-content"></div>
+    <form method="dialog"><button class="primary">Chiudi</button></form>
+  </dialog>
   <dialog id="rules" aria-labelledby="rules-title">
     <h2 id="rules-title">Regolamento</h2>
     <p>Crea una stanza e condividi il codice. Ognuno gioca dal proprio dispositivo. L’host sceglie quanti turni giocare e tiene aperta la stanza.</p>
@@ -30,6 +41,7 @@
     <p><b>Il Master cambia a ogni turno.</b> Quando tutti hanno confermato, il Master scopre le carte partendo dalla 1 e alternando i due estremi verso il centro, nell’ordine 1, 7, 2, 6, 3, 5, 4. La stessa parola si scopre sulla plancia di tutti. È il momento migliore per raccontarvi a voce perché avete scelto quelle posizioni, a partire dal Master.</p>
     <p>Le carte vanno dal verde, quando la posizione coincide con quella del Master, al rosso, per lo scarto massimo. Il numero sulla carta indica lo scarto in posizioni.</p>
     <p>La Distanza è la somma degli scarti delle sette parole. Sottraila da 24 per ottenere il punteggio del turno. Con 24 punti gli ordini coincidono. Il Master riceve il punteggio più alto tra quelli degli altri giocatori.</p>
+    <p>Il riepilogo confronta tutte le coppie. La più affine è quella con lo scarto complessivo più basso tra i due ordini, anche se nessuno dei due è il Master. Questo confronto non assegna punti in classifica.</p>
     <p>Vince chi accumula più punti. In due condividete il punteggio e cercate di avvicinarvi insieme al massimo.</p>
     <form method="dialog"><button class="primary">Ho capito</button></form>
   </dialog>

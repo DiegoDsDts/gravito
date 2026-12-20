@@ -29,6 +29,7 @@ export interface State {
   words: string[]
   revealed?: RevealedWord[]
   results: Result[]
+  summaryShown?: boolean
   roundId: string
 }
 

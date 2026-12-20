@@ -238,6 +238,13 @@ export class Room {
     this.broadcast()
   }
 
+  showSummary(roundId: string) {
+    const state = this.game?.state
+    if (!state || state.phase !== 'results' || state.roundId !== roundId || state.summaryShown) return
+    state.summaryShown = true
+    this.broadcast()
+  }
+
   next() { if (this.game) { this.game.next(); this.broadcast() } }
   reset() { if (this.game) { this.game.reset(); this.broadcast() } }
   remove(id: string) {

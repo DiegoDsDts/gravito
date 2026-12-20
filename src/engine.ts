@@ -1,13 +1,10 @@
 import { validName, type State, type Player } from './protocol'
 import { nextReveals } from './reveal-order'
+import { distance } from './scoring'
 
 export interface Deck {
   words: string[]
   pairs: [string, string][]
-}
-
-export function distance(order: string[], reference: string[]) {
-  return order.reduce((sum, word, i) => sum + Math.abs(i - reference.indexOf(word)), 0)
 }
 
 function player(name: string): Player {
@@ -70,7 +67,7 @@ export class Game {
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
-      master: s.players[s.turn % s.players.length].id, poles, words, revealed: [], results: [] }
+      master: s.players[s.turn % s.players.length].id, poles, words, revealed: [], results: [], summaryShown: false }
   }
 
   private drawPoles(): [string, string] {

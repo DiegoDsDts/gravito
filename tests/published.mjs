@@ -79,8 +79,14 @@ await check('PeerJS Cloud', async (context, host) => {
   for (const position of [1,7,2,6,3,5,4]) {
     await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
   }
+  await expect(guest.locator('.round-points')).toHaveText(['22 punti','22 punti'])
+  await guest.getByRole('button', { name: 'Classifica', exact: true }).click()
+  await expect(guest.locator('#ranking-dialog .person b')).toHaveText(['22','22'])
+  await guest.getByRole('button', { name: 'Chiudi', exact: true }).click()
+  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
   for (const client of [guest,host]) {
-    await expect(client.locator('main h2')).toHaveText('Punteggio totale · 22')
+    await expect(client.locator('.round-outcome')).toHaveText('Punteggio totale · 22')
+    await expect(client.locator('.affinity-names')).toHaveText('Ada e Bruno')
   }
   await guest.close()
 })
