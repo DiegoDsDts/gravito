@@ -12,7 +12,7 @@ async function check(name, run, required = true) {
     const response = await page.goto(url, {waitUntil:'domcontentloaded'})
     expect(response.status()).toBe(200)
     await expect(page.locator('h1')).toHaveText('Gravito')
-    notice(name + ' · Pagina disponibile')
+    console.log(name + ' · Pagina disponibile')
     await run(context, page)
     notice(name + ' · Verifica riuscita')
   } catch (error) {
@@ -30,7 +30,7 @@ await check('PWA', async (context, page) => {
   const manifest = await session.send('Page.getAppManifest')
   expect(manifest.manifest.id).toBe(url)
   expect((await session.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([])
-  notice('Manifest e service worker disponibili')
+  console.log('Manifest e service worker disponibili')
   await session.send('PWA.install', {manifestId:url})
   notice('Gravito installato')
   const browserSession = await context.browser().newBrowserCDPSession()
@@ -56,14 +56,14 @@ await check('PeerJS Cloud', async (context, host) => {
   await host.click('main .primary')
   const code = await host.locator('#copy b').innerText()
   expect(code).toMatch(/^\d{6}$/)
-  notice('Stanza creata')
+  console.log('Stanza creata')
   await guest.fill('#name','Ada')
   await guest.click('#join')
   await guest.fill('#code',code.match(/../g).join(' '))
   await expect(guest.locator('#code')).toHaveValue(code)
   await guest.click('main .primary')
   await expect(guest.locator('#copy b')).toHaveText(code,{timeout:18000})
-  notice('Ospite connesso')
+  console.log('Ospite connesso')
   await host.selectOption('select','1')
   await host.getByText('Inizia partita').click()
   await guest.locator('#cards button').first().press('ArrowDown')
@@ -193,19 +193,40 @@ await check('Partita con 10 giocatori', async (context, host) => {
 
 await check('Connessione tramite relay TURN', async (context, host) => {
   const code = await createRoom(host, 1)
-  const guest = await context.browser().newPage()
-  try {
-    await guest.addInitScript(() => {
-      const NativePeerConnection = RTCPeerConnection
-      window.RTCPeerConnection = class extends NativePeerConnection {
-        constructor(config) {
-          super({ ...config, iceTransportPolicy: 'relay' })
+  const results = await Promise.all(['udp', 'tcp'].map(async transport => {
+    const guest = await context.browser().newPage()
+    try {
+      await guest.addInitScript(protocol => {
+        const NativePeerConnection = RTCPeerConnection
+        window.relayErrors = []
+        window.RTCPeerConnection = class extends NativePeerConnection {
+          constructor(config) {
+            const iceServers = config?.iceServers?.flatMap(server => {
+              const urls = [server.urls].flat().filter(url => url.startsWith('turn:'))
+              return urls.length ? [{
+                ...server,
+                urls: urls.map(url => url.split('?')[0] + '?transport=' + protocol)
+              }] : []
+            })
+            super({ ...config, iceServers, iceTransportPolicy: 'relay' })
+            this.addEventListener('icecandidateerror', event => {
+              window.relayErrors.push(event.url + ' · ' + event.errorCode + ' ' + event.errorText)
+            })
+          }
         }
-      }
-    })
-    await joinRoom(guest, 'Ospite relay', code)
-    notice('Ospite connesso usando solo candidati relay')
-  } finally {
-    await guest.close()
-  }
+      }, transport)
+      await joinRoom(guest, 'Ospite relay ' + transport, code)
+      notice('Ospite connesso via TURN ' + transport.toUpperCase())
+      return { transport, success: true }
+    } catch {
+      const errors = await guest.evaluate(() => [...new Set(window.relayErrors)])
+      return { transport, success: false, errors }
+    } finally {
+      await guest.close()
+    }
+  }))
+  const failures = results.filter(result => !result.success).map(({transport, errors}) =>
+    transport.toUpperCase() + ' · ' + (errors.join(', ') || 'nessun collegamento ricevuto'))
+  if (failures.length === results.length) throw Error(failures.join(' / '))
+  if (failures.length) console.log('Relay non disponibile per ' + failures.join(' / '))
 }, false)
