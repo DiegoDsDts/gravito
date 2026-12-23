@@ -1,4 +1,6 @@
 import './style.css'
+import { avatar, atmosphere } from './universe'
+import { celebrate } from './feedback'
 import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
@@ -11,6 +13,7 @@ import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from '
 import { validName, type State, type Player } from './protocol'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
+atmosphere()
 const main = $('main')
 function codePairs(code: string) {
   return (code.match(/.{1,2}/g) ?? []).map(pair => `<span>${escape(pair)}</span>`).join('')
@@ -169,7 +172,7 @@ function lobby(s: State, me: string) {
       <label>Turni ${host ? `<select id="round-count" aria-label="Turni">${Array.from({ length: 30 }, (_, i) =>
         `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
     ${s.players.map((p, i) => `<div class="row person">
-      <span>${escape(p.name)}${p.id === me ? ' (tu)' : ''}</span>
+      <span>${avatar(p.name)}${escape(p.name)}${p.id === me ? ' (tu)' : ''}</span>
       ${p.ai ? host ? '<button id="ai-remove">Rimuovi IA</button>' : '<small>IA</small>' :
         !p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
@@ -216,7 +219,7 @@ function sorting(s: State, self: Player, master: Player) {
       </section>`)
     }
     $('#waiting-players').innerHTML = waiting.map(p =>
-      `<div class="person">${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')
+      `<div class="person">${avatar(p.name)}${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')
     return
   }
   // Other players' confirmations must not replace a board under the pointer.
@@ -226,7 +229,7 @@ function sorting(s: State, self: Player, master: Player) {
     ${role}</div>
     <p class="muted">Trascina le parole verso il polo più vicino.</p>
     <div class="pole">${escape(s.poles[0])}</div>
-    <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(word)}<i aria-hidden="true"></i></button>`).join('')}</div>
+    <div id="cards">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(word)}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
     <div class="pole bottom">${escape(s.poles[1])}</div>
     <div class="sr" id="position" aria-live="polite"></div>
     <button class="primary confirm-order">${confirmLabel}</button>
@@ -285,6 +288,7 @@ function roundReview(s: State, me: string) {
   }
 }
 
+let lastCelebration = ''
 function roundSummary(s: State) {
   const end = s.turn === s.rounds
   const aiDisabled = !s.aiAvailable && s.players.some(p => p.ai)
@@ -299,6 +303,7 @@ function roundSummary(s: State) {
     <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
     <h2 id="summary-title">Riepilogo del turno</h2>
     ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
+      <span class="binary">${pairPlayers.map(p => avatar(p.name)).join('')}</span>
       <strong>Coppia più affine del turno</strong>
       <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(' e ')}</span>
       <span class="muted">${pair.points} punti di affinità</span>
@@ -314,6 +319,10 @@ function roundSummary(s: State) {
       : '<p class="muted">In attesa dell’host…</p>'}
     <div id="interrupt"></div>
   </section>`)
+  if (end && lastCelebration !== s.roundId) {
+    lastCelebration = s.roundId
+    celebrate()
+  }
   if (pair) $('#pair-open').onclick = () => showPairComparison(s, pairPlayers)
   if (room!.hosting) $('.round-summary .primary').onclick = () => end ? room?.reset() : room?.next()
 }

@@ -61,6 +61,7 @@ export class RoundBoards {
           `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? 'Nessun punto perso' : `${gap} ${gap === 1 ? 'punto perso' : 'punti persi'}`}</span>`}`
         front.removeAttribute('aria-hidden')
         card.querySelector('.card-back')!.setAttribute('aria-hidden', 'true')
+        card.classList.toggle('exact', (master ? bestGap : gap) === 0)
         card.classList.add('is-revealed')
       }
     }
