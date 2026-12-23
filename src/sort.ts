@@ -32,7 +32,12 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
   }
   function move(index: number, position = index) {
     const target = Math.max(0, Math.min(6, index))
-    feedback.move(Math.max(0, Math.min(6, position)), target)
+    attract(Math.max(0, Math.min(6, position)))
+    if (target === slot && pointer !== undefined) {
+      active!.style.translate = '0 ' + (y - start) + 'px'
+      return
+    }
+    feedback.move(target)
     if (slot !== target) {
       order.splice(target, 0, order.splice(slot, 1)[0])
       slot = target
@@ -48,6 +53,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     for (const animation of card.getAnimations()) {
       if (animation.id === 'bounce') animation.cancel()
     }
+    attract(slot)
     feedback = lift(card, list, slot)
     card.classList.add('held')
     card.setAttribute('aria-pressed', 'true')
@@ -66,6 +72,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     if (pointer !== undefined && card.hasPointerCapture(pointer)) card.releasePointerCapture(pointer)
     pointer = undefined
     card.classList.remove('held')
+    attract()
     feedback.end(cancel)
     card.setAttribute('aria-pressed', 'false')
     paint()
@@ -123,6 +130,6 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     paint()
   })
   resize.observe(list)
-  attraction(list)
+  const attract = attraction(list)
   paint()
 }
