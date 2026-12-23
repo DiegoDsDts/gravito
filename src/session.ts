@@ -1,12 +1,10 @@
-import type { GameSnapshot } from './engine'
-
 export interface SavedRoom {
   name: string
   code: string
-  host?: { game: GameSnapshot, identities: [string, string][] }
+  token: string
 }
 
-const roomKey = 'gravito:room:v1'
+const roomKey = 'gravito:room:v2'
 const draftKey = 'gravito:draft:v1'
 
 function read<T>(key: string): T | undefined {

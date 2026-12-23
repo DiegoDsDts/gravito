@@ -18,7 +18,7 @@ self.addEventListener('activate', event => {
 })
 self.addEventListener('fetch', event => {
   const request = event.request
-  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return
-  const key = request.mode === 'navigate' ? 'index.html' : request
+  if (request.method !== 'GET' || new URL(request.url).pathname.startsWith('/api/') || !request.url.startsWith(self.registration.scope)) return
+  const key = request.mode === 'navigate' ? self.registration.scope : request
   event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(key, { ignoreVary: true })) || fetch(request)))
 })

@@ -3,21 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/cache.mjs",
-    "preview": "vite preview",
+    "dev": "wrangler dev --ip 127.0.0.1 --config wrangler.jsonc",
+    "build": "tsc --noEmit && tsc -p worker && vite build && node scripts/cache.mjs",
+    "preview": "npm run dev",
     "test": "tsx --test tests/*.test.ts",
-    "test:e2e": "playwright test"
-  },
-  "dependencies": {
-    "peerjs": "^1.5.5"
+    "test:e2e": "playwright test",
+    "deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
+    "test:rooms": "node tests/rooms.mjs",
+    "test:ai": "node tests/ai-rooms.mjs"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
-    "peer": "^1.0.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "wrangler": "4.176.0"
   }
 }

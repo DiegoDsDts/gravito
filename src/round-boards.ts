@@ -38,13 +38,13 @@ export class RoundBoards {
     })
   }
 
-  update(state: State, me: string) {
+  update(state: State, canReveal: boolean) {
     const reference = state.results.find(r => r.id === state.master)
     // A round completed before this release has full results but no reveal history.
     const revealed = state.revealed ?? reference?.order.map(word => ({
       word, positions: Object.fromEntries(state.results.map(r => [r.id, r.order.indexOf(word)]))
     })) ?? []
-    const active = me === state.master ? nextReveals(state) : []
+    const active = canReveal ? nextReveals(state) : []
     const previousFocus = this.buttons.findIndex(button => button === document.activeElement)
 
     for (const { word, positions } of revealed.slice(this.step)) {

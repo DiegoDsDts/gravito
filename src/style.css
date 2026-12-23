@@ -393,3 +393,7 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
 @media(prefers-reduced-motion:reduce) {
   *, #cards button { transition: none !important }
 }
+
+#ai-form { display: grid; gap: .75rem; margin-block: 1rem; }
+#ai-explanation { margin-block: .75rem; overflow-wrap: anywhere; }
+#interrupt button + button { margin-inline-start: .5rem; }
