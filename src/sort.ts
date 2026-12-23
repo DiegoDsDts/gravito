@@ -1,5 +1,8 @@
-// Each card keeps its original layout slot. Only compositor transforms change
-// during a drag, so a second move can interrupt an in-flight transition.
+import { attraction } from './attraction'
+import { lift, displace } from './feedback'
+
+// Keep translation separate from the scale animations so the card stays under the
+// pointer, even if a new drag interrupts the previous transition.
 export function sortable(list: HTMLElement, order: string[], changed: () => void) {
   const cards = Array.from(list.querySelectorAll('button'))
   const status = document.querySelector<HTMLElement>('#position')!
@@ -11,19 +14,25 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
   let step = 0
   let frame = 0
   let y = 0
+  let feedback: ReturnType<typeof lift>
   let snapshot: string[]
 
   function paint() {
     cards.forEach((card, i) => {
       const index = order.indexOf(original[i])
       const offset = card === active && pointer !== undefined ? y - start : (index - i) * step
-      card.style.transform = 'translate3d(0,' + offset + 'px,0)'
+      card.style.translate = '0 ' + offset + 'px'
+      if (card.querySelector('span')!.textContent === String(index + 1)) return
+      if (active && active !== card) displace(card)
+      card.style.setProperty('--mix', (index + 1) * 12.5 + '%')
+      card.style.setProperty('--size', String(1 + Math.abs(3 - index) ** 1.5 * .15))
       card.querySelector('span')!.textContent = String(index + 1)
       card.setAttribute('aria-label', original[i] + ', posizione ' + (index + 1))
     })
   }
-  function move(index: number) {
+  function move(index: number, position = index) {
     const target = Math.max(0, Math.min(6, index))
+    feedback.move(Math.max(0, Math.min(6, position)), target)
     if (slot !== target) {
       order.splice(target, 0, order.splice(slot, 1)[0])
       slot = target
@@ -36,13 +45,17 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     snapshot = [...order]
     active = card
     slot = order.indexOf(original[cards.indexOf(card)])
+    for (const animation of card.getAnimations()) {
+      if (animation.id === 'bounce') animation.cancel()
+    }
+    feedback = lift(card, list, slot)
     card.classList.add('held')
     card.setAttribute('aria-pressed', 'true')
   }
   function follow() {
     const i = cards.indexOf(active!)
     y = Math.max(start - i * step, Math.min(y, start + (6 - i) * step))
-    move(i + Math.round((y - start) / step))
+    move(i + Math.round((y - start) / step), i + (y - start) / step)
   }
   function finish(cancel = false) {
     if (!active) return
@@ -53,6 +66,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     if (pointer !== undefined && card.hasPointerCapture(pointer)) card.releasePointerCapture(pointer)
     pointer = undefined
     card.classList.remove('held')
+    feedback.end(cancel)
     card.setAttribute('aria-pressed', 'false')
     paint()
     changed()
@@ -61,7 +75,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     card.onpointerdown = event => {
       if (event.button !== 0 || !event.isPrimary || active) return
       event.preventDefault()
-      const current = new DOMMatrix(getComputedStyle(card).transform).m42
+      const current = parseFloat(getComputedStyle(card).translate.split(' ')[1]) || 0
       start = event.clientY - current
       y = event.clientY
       pointer = event.pointerId
@@ -81,6 +95,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
       follow()
       finish()
     }
+    card.onpointercancel = event => { if (pointer === event.pointerId) finish(true) }
     card.onlostpointercapture = event => { if (pointer === event.pointerId) finish(true) }
     card.onkeydown = event => {
       if (pointer !== undefined || ![' ', 'Enter', 'ArrowUp', 'ArrowDown', 'Escape'].includes(event.key)) return
@@ -99,10 +114,15 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
     card.onblur = () => { if (active === card && pointer === undefined) finish() }
   })
   const resize = new ResizeObserver(() => {
-    if (!list.isConnected) return resize.disconnect()
+    if (!list.isConnected) {
+      if (active) feedback.end(true)
+      resize.disconnect()
+      return
+    }
     step = (cards[6].offsetTop - cards[0].offsetTop) / 6
     paint()
   })
   resize.observe(list)
+  attraction(list)
   paint()
 }
