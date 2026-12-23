@@ -23,7 +23,22 @@ const confirmLabel = `Conferma <svg width="19" height="19" viewBox="0 0 24 24" f
 const offline = 'Sei offline. Per giocare con gli altri serve una connessione a Internet.'
 let room: Room | undefined
 let currentState: State | undefined
+const theme = $('#theme')
+function updateTheme() {
+  const light = document.documentElement.classList.contains('light')
+  theme.ariaPressed = String(light)
+  theme.title = light ? 'Passa al tema scuro' : 'Passa al tema chiaro'
+  $<HTMLMetaElement>('meta[name="theme-color"]').content = light ? '#f8f8fb' : '#111218'
+}
+theme.onclick = () => {
+  const light = document.documentElement.classList.toggle('light')
+  updateTheme()
+  try { localStorage.setItem('gravito:theme', light ? 'light' : 'dark') } catch {}
+}
+updateTheme()
+
 let displayName = sessionStorage.getItem('name') || ''
+try { displayName = localStorage.getItem('gravito:name') ?? displayName } catch {}
 let code = ''
 let notice = ''
 let boardId = ''
@@ -94,7 +109,7 @@ function home(error = '', joining = false) {
       return void name.reportValidity()
     }
     displayName = name.value.trim()
-    sessionStorage.setItem('name', displayName)
+    try { localStorage.setItem('gravito:name', displayName) } catch { sessionStorage.setItem('name', displayName) }
     code = joining ? $<HTMLInputElement>('#code').value : ''
     connect()
   }

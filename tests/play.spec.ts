@@ -391,7 +391,7 @@ test('Suoni, movimento ridotto e riordino su schermo piccolo', async ({ browser 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await card.press('Space')
   await expect(card).toHaveClass(/held/)
-  await expect.poll(() => page.locator('#field').evaluate((el: HTMLCanvasElement) => el.width)).toBeGreaterThan(0)
+  await expect.poll(() => page.locator('.attraction').evaluate((el: HTMLCanvasElement) => el.width)).toBeGreaterThan(0)
   await card.press('ArrowDown')
   await card.press('Space')
   await expect(card.locator('span')).toHaveText('2')

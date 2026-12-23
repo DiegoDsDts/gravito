@@ -93,47 +93,28 @@ export function displace(card: HTMLElement) {
 }
 
 export function lift(card: HTMLElement, list: HTMLElement, index: number) {
-  const {top} = list.getBoundingClientRect()
-  const dot = card.querySelector('.body')!.getBoundingClientRect()
-  const x = dot.left + dot.width / 2
-  const step = (list.offsetHeight - card.offsetHeight) / 6
-  const center = top + card.offsetHeight / 2
   let slot = index
-  let prev = index
-  let then = performance.now()
-  tone(notes[index] / 2, .11)
-  const board = list.parentElement!
-  const render = (position: number, count: number) => {
-    const color = accents[slot]
-    card.style.setProperty('--charge', color)
-    if (quiet.matches || !ctx) return
-    const y = center + position * step
-    burst(x, y, color, count, 2.8)
-    if (prev !== position) burst(x, y + (prev - position) * step / 2, color, 3, 1.5)
-    board.style.setProperty('--north', String(Math.max(0, 1 - position / 3)))
-    board.style.setProperty('--south', String(Math.max(0, position / 3 - 1)))
+  const poles = list.parentElement!.querySelectorAll<HTMLElement>('.pole')
+  function highlight() {
+    card.style.setProperty('--charge', accents[slot])
+    if (quiet.matches) return
+    poles[0].style.setProperty('--pull', String(Math.max(0, 1 - slot / 3)))
+    poles[1].style.setProperty('--pull', String(Math.max(0, slot / 3 - 1)))
   }
-  render(index, 9)
+  tone(notes[index] / 2, .11)
+  highlight()
   return {
-    move(position: number, target: number) {
-      const now = performance.now()
-      const v = (position - prev) * step / Math.max(8, now - then)
-      const crossed = slot !== target
-      if (crossed) {
-        tone(notes[target])
-        if (!quiet.matches) navigator.vibrate?.(6)
-      }
+    move(target: number) {
+      if (slot === target) return
       slot = target
-      render(position, crossed ? 9 : Math.min(5, Math.ceil(Math.abs(v) * 2)))
-      then = now
-      prev = position
+      highlight()
+      tone(notes[target])
+      if (!quiet.matches) navigator.vibrate?.(6)
     },
     end(cancel: boolean) {
-      board.style.removeProperty('--north')
-      board.style.removeProperty('--south')
+      poles.forEach(pole => pole.style.removeProperty('--pull'))
       if (cancel) return
       tone(notes[slot] / 2, .23)
-      burst(x, center + slot * step, accents[slot], 25, 4)
       if (!quiet.matches) card.animate([
         {scale: '1.035'}, {scale: '.98', offset: .48}, {scale: '1.009', offset: .78}, {scale: '1'}
       ], {id: 'bounce', duration: 245, easing: 'ease-out'})
