@@ -156,8 +156,9 @@ function confirmAction(title: string, text: string, action: string, callback: ()
 
 function lobby(s: State, me: string) {
   const host = room!.hosting
+  const bot = s.players.find(p => p.ai)
   const solo = s.players.length === 1
-  const canStart = s.players.every(p => p.online)
+  const canStart = s.players.every(p => p.online) && (!bot || s.aiAvailable)
   const poleMode = s.randomPoles ? 'Due poli estratti separatamente' : 'Coppie classiche'
   show(`<section class="panel">
     <h1>Stanza</h1>
@@ -169,35 +170,36 @@ function lobby(s: State, me: string) {
         `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
     ${s.players.map((p, i) => `<div class="row person">
       <span>${escape(p.name)}${p.id === me ? ' (tu)' : ''}</span>
-      ${!p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
+      ${p.ai ? host ? '<button id="ai-remove">Rimuovi IA</button>' : '<small>IA</small>' :
+        !p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
       </div>`).join('')}
     ${host ? `<label class="row pole-option">
       <span><span id="pole-option-label">Poli casuali</span> <small id="pole-mode">${poleMode}</small></span>
       <input type="checkbox" id="random-poles" role="switch" aria-labelledby="pole-option-label" aria-describedby="pole-mode" ${s.randomPoles ? 'checked' : ''}>
     </label>` : `<p class="muted">${poleMode}</p>`}
+    ${host && s.aiAvailable && !bot && s.players.length < 20 ? '<button type="button" class="outline" id="ai-add">Aggiungi IA</button>' : ''}
     ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? 'Inizia allenamento' : 'Inizia partita'}</button>` : ''}
-    <p class="muted">${host ? canStart ? (solo ? 'Da solo, senza punteggio.' : '') : 'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
+    <p class="muted">${host ? canStart ? (solo ? 'Da solo, senza punteggio.' : '') : bot && !s.aiAvailable ? 'Gravito IA non è disponibile. Puoi rimuoverla dalla stanza.' :
+      'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
   </section>`)
   $('#copy').onclick = copyCode
   if (host) {
     const rounds = $<HTMLSelectElement>('#round-count')
     const randomPoles = $<HTMLInputElement>('#random-poles')
-    const configure = (event: Event) => {
-      const setting = event.currentTarget as HTMLElement
-      const focused = document.activeElement === setting
-      room?.configure(+rounds.value, randomPoles.checked)
-      if (focused) $(`#${setting.id}`).focus({ preventScroll: true })
-    }
+    const configure = () => room?.configure(+rounds.value, randomPoles.checked)
     rounds.onchange = randomPoles.onchange = configure
     $('main .primary').onclick = () => room?.next()
+    const add = main.querySelector<HTMLButtonElement>('#ai-add')
+    if (add) add.onclick = () => $<HTMLDialogElement>('#ai-dialog').showModal()
+    const removeAI = main.querySelector<HTMLButtonElement>('#ai-remove')
+    if (removeAI) removeAI.onclick = () => room?.manageAI('ai-remove')
     main.querySelectorAll<HTMLElement>('[data-remove]').forEach(el => el.onclick = () => room?.remove(el.dataset.remove!))
   }
 }
 
 function sorting(s: State, self: Player, master: Player) {
-  const role = s.players.length === 1 ? 'Allenamento' :
-    `<strong class="master-badge">${self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</strong>`
+  const role = s.players.length === 1 ? 'Allenamento' : `<strong class="master-badge">${self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</strong>`
   const fresh = boardId !== s.roundId
   if (fresh) {
     boardId = s.roundId
@@ -258,13 +260,20 @@ function roundReview(s: State, me: string) {
       <div class="pole">${escape(s.poles[0])}</div>
       <div class="reveal-boards" tabindex="0" role="region" aria-label="Plance del turno"></div>
       <div class="pole bottom">${escape(s.poles[1])}</div>
+      <div id="ai-explanation" aria-live="polite" hidden></div>
       <div id="recap-controls"></div>
       <div id="interrupt"></div>
     </section>`)
     roundBoards = new RoundBoards($('.reveal-boards'), s, (position, step) =>
       room?.reveal(s.roundId, position, step))
   }
-  roundBoards.update(s, me)
+  const aiMaster = s.players.some(p => p.id === s.master && p.ai)
+  roundBoards.update(s, me === s.master || (aiMaster && !!room?.hosting))
+  const last = s.revealed?.at(-1)
+  const explanation = $('#ai-explanation')
+  const text = last?.aiExplanation ? `Gravito IA · ${last.word}: ${last.aiExplanation}` : ''
+  explanation.hidden = !text
+  if (explanation.textContent !== text) explanation.textContent = text
   if (s.phase !== 'results') return
 
   $('#review-title').textContent = 'Risultati del turno'
@@ -278,6 +287,7 @@ function roundReview(s: State, me: string) {
 
 function roundSummary(s: State) {
   const end = s.turn === s.rounds
+  const aiDisabled = !s.aiAvailable && s.players.some(p => p.ai)
   const ranking = rankingFor(s)
   const winners = ranking.filter(p => p.points === ranking[0].points)
   const outcome = s.players.length === 2 ? 'Punteggio totale · ' + ranking[0].points :
@@ -300,7 +310,7 @@ function roundSummary(s: State) {
     ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
     <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Punti totali</small></div>
     ${rankingMarkup(ranking)}
-    ${room!.hosting ? `<button class="primary" ${!end && s.players.some(p => !p.online) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
+    ${room!.hosting ? `<button class="primary" ${!end && (s.players.some(p => !p.online) || aiDisabled) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
       : '<p class="muted">In attesa dell’host…</p>'}
     <div id="interrupt"></div>
   </section>`)
@@ -342,7 +352,7 @@ function trainingSummary(s: State) {
   const end = s.turn === s.rounds
   show(`<section class="panel">
     <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
-    <h2>${end ? 'Allenamento completato' : 'Ordine confermato'}</h2>
+    <h2>${end ? 'Allenamento completato' : 'Turno completato'}</h2>
     <button class="primary">${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>
   </section>`)
   $('main .primary').onclick = () => end ? room?.reset() : room?.next()
@@ -354,7 +364,13 @@ function render(state: State, me: string) {
   if (pairDialog.open && pairDialog.dataset.roundId !== state.roundId) pairDialog.close()
   if ($('#room-code').textContent !== room?.code) header()
   const master = state.players.find(p => p.id === state.master)!
-  if (state.phase === 'lobby') return lobby(state, me)
+  if (state.phase === 'lobby') {
+    const focused = document.activeElement?.id
+    lobby(state, me)
+    if (focused === 'round-count' || focused === 'random-poles')
+      document.getElementById(focused)?.focus({ preventScroll: true })
+    return
+  }
   if (state.phase === 'sorting') sorting(state, state.players.find(p => p.id === me)!, master)
   else if (state.players.length === 1) return trainingSummary(state)
   else if (state.phase === 'results' && state.summaryShown) roundSummary(state)
@@ -362,11 +378,38 @@ function render(state: State, me: string) {
   const absent = state.players.filter(p => !p.online)
   const interrupt = $('#interrupt')
   interrupt.innerHTML = absent.length ? `<p>Offline · ${absent.map(p => escape(p.name)).join(', ')}</p>` : ''
-  if (absent.length && room?.hosting && !(state.phase === 'results' && state.turn === state.rounds)) {
-    interrupt.innerHTML += '<button>Interrompi partita</button>'
-    $('#interrupt button').onclick = () => confirmAction('Interrompere la partita?', 'I punteggi verranno azzerati. I giocatori connessi torneranno nella stanza.', 'Interrompi', () => room?.reset())
+  const host = room?.hosting
+  const aiStatus = state.aiStatus
+  const aiDisabled = !state.aiAvailable && state.players.some(p => p.ai)
+  if (aiStatus) interrupt.innerHTML += `<p role="status">${escape(aiStatus.message)}</p>`
+  if (host && state.phase === 'sorting' && aiStatus) {
+    interrupt.innerHTML += `${aiStatus.canRetry ? '<button id="ai-retry">Riprova IA</button>' : ''}
+      <button id="ai-abandon">Ricomincia senza IA</button>`
+    if (aiStatus.canRetry) $('#ai-retry').onclick = () => room?.manageAI('ai-retry')
+    $('#ai-abandon').onclick = () => confirmAction('Ricominciare senza IA?',
+      'I punteggi verranno azzerati. I giocatori connessi torneranno nella stanza.',
+      'Ricomincia', () => room?.manageAI('ai-abandon'))
+  }
+  if (host && ((absent.length && !(state.phase === 'results' && state.turn === state.rounds)) ||
+    (aiDisabled && state.phase === 'results' && state.summaryShown && state.turn < state.rounds))) {
+    const button = document.createElement('button')
+    button.textContent = 'Interrompi partita'
+    button.onclick = () => confirmAction('Interrompere la partita?',
+      'I punteggi verranno azzerati. I giocatori connessi torneranno nella stanza.',
+      'Interrompi', () => room?.reset())
+    interrupt.append(button)
   }
 }
+
+const aiDialog = $<HTMLDialogElement>('#ai-dialog')
+const aiPin = $<HTMLInputElement>('#ai-pin')
+$<HTMLFormElement>('#ai-form').onsubmit = event => {
+  event.preventDefault()
+  message('')
+  room?.addAI(aiPin.value)
+  aiDialog.close()
+}
+aiDialog.onclose = () => { aiPin.value = '' }
 
 $('#ranking-open').onclick = () => {
   if (!currentState) return

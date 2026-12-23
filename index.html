@@ -56,13 +56,22 @@
     <section class="rule-section" aria-labelledby="app-guide-title">
       <h2 id="app-guide-title">Come usare l’app</h2>
       <h3>Entrare in partita</h3>
-      <p>Una persona crea la stanza e condivide il codice a sei cifre. Tutti gli altri entrano dal proprio dispositivo. L’host sceglie il numero di turni e può attivare <b>Poli casuali</b> per pescare due poli separati. Con le coppie classiche si pesca una coppia già formata. In entrambi i casi la posizione dei poli è casuale.</p>
+      <p>Una persona crea la stanza e condivide il codice a sei cifre. Se sei da solo, puoi iniziare un allenamento senza punteggio. Gli altri entrano dal proprio dispositivo. L’host può anche aggiungere Gravito IA con il codice di accesso. Quando l’IA è Master, l’host scopre le sue carte. A ogni parola scoperta compare la spiegazione dell’IA. L’host sceglie il numero di turni e può attivare <b>Poli casuali</b> per pescare due poli separati. Con le coppie classiche si pesca una coppia già formata. In entrambi i casi la posizione dei poli è casuale.</p>
       <h3>Giocare</h3>
-      <p>Trascina le parole o spostale con le frecce ↑ e ↓ dopo aver selezionato una carta con la tastiera. Poi premi <b>Conferma</b>. Nelle plance, il verde indica una posizione coincidente e il rosso lo scarto massimo. Il bollino mostra i punti persi su quella parola. Apri la classifica dalla barra in alto e tocca la coppia più affine nel riepilogo per confrontare i due ordini. Se giochi da solo, puoi scegliere l’allenamento senza punteggio.</p>
+      <p>Trascina le parole o spostale con le frecce ↑ e ↓ dopo aver selezionato una carta con la tastiera. Poi premi <b>Conferma</b>. Nelle plance, il verde indica una posizione coincidente e il rosso lo scarto massimo. Il bollino mostra i punti persi su quella parola. Apri la classifica dalla barra in alto e tocca la coppia più affine nel riepilogo per confrontare i due ordini.</p>
       <h3>Se qualcuno perde la connessione</h3>
-      <p>L’host tiene questa pagina aperta per tutta la partita, anche quando il Master è un’altra persona. Se perdi la rete, torna alla stessa scheda e aspetta il rientro automatico. Se compare <b>Riconnetti</b>, premilo. Una ricarica nella stessa scheda riprende la sessione salvata. Se la sessione dell’host viene persa, occorre creare una nuova stanza.</p>
+      <p>La stanza resta disponibile se l’host perde la connessione. Per le azioni dell’host o del Master del turno, aspettate che rientri chi ha quel ruolo. Se perdi la rete, torna alla stessa scheda e aspetta il rientro automatico. Se compare <b>Riconnetti</b>, premilo. Una ricarica nella stessa scheda riprende la sessione salvata. Se la sessione dell’host viene persa, occorre creare una nuova stanza.</p>
     </section>
     <form method="dialog"><button class="primary">Ho capito</button></form>
+  </dialog>
+  <dialog id="ai-dialog" aria-labelledby="ai-title">
+    <h2 id="ai-title">Aggiungi Gravito IA</h2>
+    <form id="ai-form">
+      <label for="ai-pin">Codice di accesso IA</label>
+      <input id="ai-pin" type="password" inputmode="numeric" minlength="8" maxlength="8" pattern="[0-9]{8}" title="Inserisci otto cifre" autocomplete="off" required>
+      <button class="primary" type="submit">Aggiungi</button>
+    </form>
+    <form method="dialog"><button>Annulla</button></form>
   </dialog>
   <dialog id="confirm"><h2></h2><p></p><form method="dialog" class="row"><button value="cancel">Annulla</button><button class="primary" value="ok"></button></form></dialog>
   <script type="module" src="/src/main.ts"></script>

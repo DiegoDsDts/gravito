@@ -1,17 +1,5 @@
-import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
-import { Game } from './engine'
-import { deck } from './data'
 import { saveRoom, type SavedRoom } from './session'
-import { isRequest, type Reply, type Request, type State } from './protocol'
-
-function randomCode() {
-  const [value] = crypto.getRandomValues(new Uint32Array(1))
-  return String(value % 1_000_000).padStart(6, '0')
-}
-
-const options: PeerOptions = import.meta.env.DEV && import.meta.env.VITE_SIGNAL_PORT
-  ? { host: location.hostname, port: Number(import.meta.env.VITE_SIGNAL_PORT), secure: false, config: { iceServers: [] } }
-  : {}
+import type { Reply, Request, State } from './protocol'
 
 interface Events {
   update: (state: State, me: string) => void
@@ -19,273 +7,127 @@ interface Events {
   failed: (message: string) => void
 }
 
-interface Link {
-  connection: DataConnection
-  lastSeen: number
+function randomCode() {
+  const [value] = crypto.getRandomValues(new Uint32Array(1))
+  return String(value % 1_000_000).padStart(6, '0')
 }
-
-function send(connection: DataConnection, msg: Request | Reply) {
-  if (connection.open) connection.send(msg)
-}
-
-const heartbeatTimeout = 45000
-
-const hostId = (code: string) => 'gravito-v2-' + code
 
 export class Room {
   code: string
-  private game?: Game
-  private peer?: Peer
-  private upstream?: Link
-  private links = new Map<string, Link>()
-  private identities = new Map<string, string>()
-  private timer?: number
+  private socket?: WebSocket
   private retry?: number
+  private heartbeat?: number
   private attempts = 0
-  private connected = false
-  private waitingForNetwork = false
+  private collisions = 0
+  private state?: State
   private token: string
-  private recovering: boolean
-  private restoringHost: boolean
+  private mode: 'create' | 'join' | 'resume'
+  private active = false
+  private lastSeen = 0
+  hosting: boolean
 
   constructor(private name: string, code: string, private events: Events, saved?: SavedRoom) {
     this.code = code || randomCode()
-    this.recovering = !!saved
-    this.restoringHost = !!saved?.host
-    if (!code || saved?.host) {
-      this.game = new Game(name, deck, saved?.host?.game)
-      this.identities = new Map(saved?.host?.identities)
-      this.game.state.players.forEach((p, index) => { p.online = index === 0 })
-    }
-    const key = 'gravito:' + this.code
-    this.token = sessionStorage.getItem(key) || crypto.randomUUID()
-    if (code) sessionStorage.setItem(key, this.token)
+    this.token = saved?.token || crypto.randomUUID()
+    this.hosting = !code
+    this.mode = saved ? 'resume' : code ? 'join' : 'create'
   }
-
-  get hosting() { return !!this.game }
 
   open() {
-    this.waitingForNetwork = !navigator.onLine
-    if (this.waitingForNetwork) return
+    this.active = true
+    if (!navigator.onLine || this.socket) return
+    clearTimeout(this.retry)
     this.attempts++
-    const peer = this.peer = this.hosting ? new Peer(hostId(this.code), options) : new Peer(options)
-    this.startTimeout('Connessione scaduta. Verifica la rete e riprova.')
-    peer.on('open', () => {
-      if (this.peer !== peer) return
-      if (this.game) {
-        this.ready()
-        this.broadcast()
-      } else if (!this.upstream) {
-        this.connect(peer)
-      }
-    })
-    peer.on('connection', conn => {
-      if (this.game && this.peer === peer) this.accept(conn)
-      else conn.close()
-    })
-    peer.on('error', error => {
-      if (peer !== this.peer) return
-      if (this.hosting && !this.restoringHost && error.type === 'unavailable-id' && !this.connected && this.attempts < 5) {
+    const url = new URL('/api/rooms/' + this.code, location.href)
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    url.search = new URLSearchParams({ name: this.name, mode: this.mode }).toString()
+    const socket = this.socket = new WebSocket(url, this.token)
+    this.retry = window.setTimeout(() => this.lost(), 14000)
+    socket.onclose = event => {
+      if (this.socket !== socket) return
+      if (event.code === 4001) {
         this.disconnect()
-        this.code = randomCode()
-        this.open()
-      } else if (!this.connected) {
-        this.lost(error.type === 'peer-unavailable'
-          ? 'Stanza non trovata. Controlla il codice e verifica che l’host sia online.'
-          : 'Connessione non riuscita. Verifica la rete o riprova tra poco.')
-      }
-    })
-    peer.on('disconnected', () => {
-      if (this.peer !== peer || !this.connected || !this.game) return
-      this.events.notice('Server di connessione irraggiungibile. Riprovo…')
-    })
-  }
-
-  private startTimeout(reason: string) {
-    clearTimeout(this.retry)
-    this.retry = window.setTimeout(() => {
-      if (!this.connected) this.lost(reason)
-    }, 14000)
-  }
-
-  private ready() {
-    clearTimeout(this.retry)
-    this.attempts = 0
-    this.recovering = false
-    this.connected = true
-    this.events.notice('')
-    clearInterval(this.timer)
-    this.timer = window.setInterval(() => {
-      if (this.game) {
-        if (this.peer?.disconnected && !this.peer.destroyed) this.peer.reconnect()
-        for (const [id, link] of this.links) {
-          if (Date.now() - link.lastSeen > heartbeatTimeout) this.drop(id, link)
-        }
-      } else if (this.upstream) {
-        if (Date.now() - this.upstream.lastSeen > heartbeatTimeout) this.lost('L’host non risponde.')
-        else send(this.upstream.connection, { type: 'ping' })
-      }
-    }, 5000)
-  }
-
-  private connect(peer: Peer) {
-    this.startTimeout('L’host non risponde. Controlla che la stanza sia aperta. Se il problema continua, prova un’altra rete.')
-    const connection = peer.connect(hostId(this.code), { reliable: true, serialization: 'json' })
-    const link = this.upstream = { connection, lastSeen: Date.now() }
-    connection.on('open', () => send(connection, { type: 'join', name: this.name, token: this.token }))
-    connection.on('data', data => {
-      if (this.upstream !== link) return
-      link.lastSeen = Date.now()
-      const msg = data as Reply
+        this.events.failed('Sessione aperta in un’altra scheda.')
+      } else this.lost()
+    }
+    socket.onmessage = event => {
+      if (this.socket !== socket) return
+      this.lastSeen = Date.now()
+      if (event.data === 'pong') return
+      const msg = JSON.parse(event.data) as Reply
+      if (msg.type === 'notice') return this.events.notice(msg.message)
       if (msg.type === 'error') {
         this.disconnect()
-        this.events.failed(msg.message)
+        if (msg.collision && this.mode === 'create' && ++this.collisions < 5) {
+          this.code = randomCode()
+          this.open()
+        } else this.events.failed(msg.message)
         return
       }
-      if (msg.type === 'state') {
-        if (!this.connected) this.ready()
-        saveRoom({ name: this.name, code: this.code })
-        this.events.update(msg.state, msg.me)
+
+      if (this.heartbeat === undefined) {
+        clearTimeout(this.retry)
+        this.heartbeat = window.setInterval(() => {
+          if (Date.now() - this.lastSeen > 45000) this.lost()
+          else if (socket.readyState === WebSocket.OPEN) socket.send('ping')
+        }, 15000)
       }
-    })
-    const lost = () => {
-      if (this.upstream === link) this.lost('Connessione con l’host interrotta.')
+      this.attempts = 0
+      this.mode = 'resume'
+      this.state = msg.state
+      this.hosting = msg.state.players[0].id === msg.me
+      saveRoom({ name: this.name, code: this.code, token: this.token })
+      this.events.notice('')
+      this.events.update(msg.state, msg.me)
     }
-    connection.on('close', lost)
-    connection.on('error', lost)
   }
 
-  private lost(reason: string) {
-    const reconnecting = this.connected || !!this.upstream?.connection.open || this.recovering
+  private lost() {
     this.disconnect()
-    if (reconnecting && (!this.game || this.restoringHost) && this.attempts < 5) {
-      this.recovering = true
+    if (this.attempts < 5) {
+      this.active = true
       this.events.notice('Connessione interrotta. Riconnessione in corso…')
-      this.retry = window.setTimeout(() => this.open(), 2000)
-    } else this.events.failed(reason)
+      if (navigator.onLine) this.retry = window.setTimeout(() => this.open(), 2000)
+    } else this.events.failed('Connessione non riuscita. Verifica la rete e riprova.')
   }
 
   resumeConnection() {
-    if (this.waitingForNetwork) {
-      this.open()
-    } else if (this.game && this.connected && this.peer?.disconnected && !this.peer.destroyed) {
-      this.peer.reconnect()
-    } else if (this.upstream) {
-      send(this.upstream.connection, { type: 'ping' })
-    }
+    if (this.active && !this.socket) this.open()
+    else if (this.socket?.readyState === WebSocket.OPEN) this.socket.send('ping')
   }
 
-  private accept(connection: DataConnection) {
-    const game = this.game!
-    const link = { connection, lastSeen: Date.now() }
-    let id = ''
-    const timeout = window.setTimeout(() => { if (!id) connection.close() }, 15000)
-    connection.on('data', msg => {
-      if (!isRequest(msg)) return
-      link.lastSeen = Date.now()
-      if (!id && msg.type === 'join') {
-        const known = this.identities.get(msg.token)
-        let player = game.state.players.find(p => p.id === known)
-        if (!player) {
-          try { player = game.join(msg.name) }
-          catch (error) {
-            send(connection, { type: 'error', message: (error as Error).message })
-            return
-          }
-          this.identities.set(msg.token, player.id)
-        }
-        id = player.id
-        const previous = this.links.get(id)
-        this.links.set(id, link)
-        previous?.connection.close()
-        player.online = true
-        this.broadcast()
-      } else if (this.links.get(id) === link) {
-        if (msg.type === 'ping') send(connection, { type: 'pong' })
-        if (msg.type === 'leave') this.drop(id, link, true)
-        if (msg.type === 'reveal' && game.reveal(id, msg.roundId, msg.position, msg.step)) this.broadcast()
-        if (msg.type === 'submit') {
-          game.submit(id, msg.roundId, msg.order)
-          this.broadcast()
-        }
-      }
-    })
-    const close = () => {
-      clearTimeout(timeout)
-      this.drop(id, link)
-    }
-    connection.on('close', close)
-    connection.on('error', close)
+  private send(message: Request) {
+    if (this.socket?.readyState === WebSocket.OPEN && this.heartbeat !== undefined)
+      this.socket.send(JSON.stringify(message))
+    else this.events.notice('Connessione interrotta. Riconnessione in corso…')
   }
 
-  private drop(id: string, link: Link, leave = false) {
-    if (this.links.get(id) !== link) return
-    this.links.delete(id)
-    link.connection.close()
-    const p = this.game!.state.players.find(p => p.id === id)
-    if (p) p.online = false
-    if (leave) this.game!.remove(id)
-    this.broadcast()
-  }
-
-  private broadcast() {
-    const game = this.game!
-    const state = game.state
-    for (const [token, id] of this.identities) {
-      if (!state.players.some(p => p.id === id)) this.identities.delete(token)
-    }
-    saveRoom({ name: this.name, code: this.code, host: { game: game.snapshot(), identities: [...this.identities] } })
-    for (const [me, link] of this.links) send(link.connection, { type: 'state', me, state })
-    this.events.update(state, state.players[0].id)
-  }
-
-  submit(roundId: string, order: string[]) {
-    if (this.game) {
-      this.game.submit(this.game.state.players[0].id, roundId, order)
-      this.broadcast()
-    } else if (this.upstream) send(this.upstream.connection, { type: 'submit', roundId, order })
-  }
-
-  reveal(roundId: string, position: number, step: number) {
-    if (this.game) {
-      if (this.game.reveal(this.game.state.players[0].id, roundId, position, step)) this.broadcast()
-    } else if (this.upstream) send(this.upstream.connection, { type: 'reveal', roundId, position, step })
-  }
-
+  submit(roundId: string, order: string[]) { this.send({ type: 'submit', roundId, order }) }
+  reveal(roundId: string, position: number, step: number) { this.send({ type: 'reveal', roundId, position, step }) }
+  showSummary(roundId: string) { this.send({ type: 'summary', roundId }) }
   configure(rounds: number, randomPoles: boolean) {
-    if (this.game?.state.phase !== 'lobby' || !Number.isInteger(rounds) || rounds < 1 || rounds > 30) return
-    this.game.state.rounds = rounds
-    this.game.state.randomPoles = randomPoles
-    this.broadcast()
+    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, randomPoles })
   }
-
-  showSummary(roundId: string) {
-    const state = this.game?.state
-    if (!state || state.phase !== 'results' || state.roundId !== roundId || state.summaryShown) return
-    state.summaryShown = true
-    this.broadcast()
+  addAI(pin: string) { if (this.state) this.send({ type: 'ai-add', roundId: this.state.roundId, pin }) }
+  manageAI(type: 'ai-remove' | 'ai-retry' | 'ai-abandon') {
+    if (this.state) this.send({ type, roundId: this.state.roundId })
   }
-
-  next() { if (this.game) { this.game.next(); this.broadcast() } }
-  reset() { if (this.game) { this.game.reset(); this.broadcast() } }
-  remove(id: string) {
-    if (this.game && !this.links.has(id)) { this.game.remove(id); this.broadcast() }
-  }
+  next() { if (this.state) this.send({ type: 'next', roundId: this.state.roundId }) }
+  reset() { if (this.state) this.send({ type: 'reset', roundId: this.state.roundId }) }
+  remove(id: string) { if (this.state) this.send({ type: 'remove', roundId: this.state.roundId, id }) }
 
   leave() {
-    if (this.upstream) send(this.upstream.connection, { type: 'leave' })
+    if (this.socket?.readyState === WebSocket.OPEN && this.heartbeat !== undefined) this.send({ type: 'leave' })
     this.disconnect()
   }
 
   disconnect() {
-    clearInterval(this.timer)
     clearTimeout(this.retry)
-    this.connected = false
-    this.waitingForNetwork = false
-    this.upstream = undefined
-    const peer = this.peer
-    this.peer = undefined
-    this.links.clear()
-    peer?.destroy()
+    clearInterval(this.heartbeat)
+    this.heartbeat = undefined
+    this.active = false
+    const socket = this.socket
+    this.socket = undefined
+    socket?.close()
   }
 }

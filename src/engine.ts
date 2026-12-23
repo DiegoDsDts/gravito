@@ -85,16 +85,15 @@ export class Game {
     const s = this.state
     const p = s.players.find(p => p.id === id)
     if (!p?.online || p.ready || s.phase !== 'sorting' || s.roundId !== roundId ||
-        order.length !== 7 || !s.words.every(word => order.includes(word))) return
+        order.length !== 7 || !s.words.every(word => order.includes(word))) return false
     this.orders.set(id, [...order])
     p.ready = true
-    if (!s.players.every(p => p.ready)) return
+    if (!s.players.every(p => p.ready)) return true
     if (s.players.length === 1) {
+      s.summaryShown = true
       s.phase = 'results'
-      return
-    }
-
-    s.phase = 'revealing'
+    } else s.phase = 'revealing'
+    return true
   }
 
   reveal(id: string, roundId: string, position: number, step: number): boolean {

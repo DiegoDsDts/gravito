@@ -119,6 +119,7 @@ test('Le coppie classiche possono invertirsi e i poli casuali possono provenire 
   t.mock.method(Math, 'random', () => draws.shift() ?? 0)
   for (const { randomPoles, draws: inputs, expected } of cases) {
     const game = new Game('Ada', { words, pairs })
+    game.join('Leo')
     game.state.randomPoles = randomPoles
     game.reset()
     draws = [...inputs]
