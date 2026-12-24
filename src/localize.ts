@@ -17,7 +17,11 @@ export function localizePage() {
   $('#ranking-open span').textContent = $('#ranking-title').textContent = t('Standings')
   $('#pair-title').textContent = t('Pair comparison')
   $('#ranking-dialog button').textContent = $('#pair-dialog button').textContent = t('Close')
-  $('#help').textContent = $('#rules-title').textContent = t('Rules')
+  $('#help').setAttribute('aria-label', t('Rules'))
+  $('#help span').textContent = $('#rules-title').textContent = t('Rules')
+  $('#theme').setAttribute('aria-label', t('Light theme'))
+  $('#sound').setAttribute('aria-label', t('Sounds'))
+  $('#sound').title = t('Sounds')
   $('#rules-body').innerHTML = language === 'it' ? italianRules : englishRules
   $('#rules button').textContent = t('Got it')
   $('#leave').textContent = t('Leave')

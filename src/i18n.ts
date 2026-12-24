@@ -1,4 +1,8 @@
 const italian = {
+  'Sounds': 'Suoni',
+  'Light theme': 'Tema chiaro',
+  'Switch to dark theme': 'Passa al tema scuro',
+  'Switch to light theme': 'Passa al tema chiaro',
   ' (you)': ' (tu)',
   ' and ': ' e ',
   'AI access code': 'Codice di accesso AI',

@@ -1,0 +1,75 @@
+#universe, #field {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+#field { z-index: 4 }
+#universe {
+  z-index: -1;
+  overflow: hidden;
+  background: var(--paper);
+}
+#universe::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./dust.svg');
+  opacity: .048;
+}
+.mass {
+  position: absolute;
+  width: min(62vw, 106vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--cool);
+  background: radial-gradient(circle closest-side, transparent 34%, currentColor 100%);
+  opacity: .76;
+  animation: drift 12s ease-in-out infinite alternate;
+}
+.mass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./dust.svg');
+  border-radius: 50%;
+  mix-blend-mode: soft-light;
+}
+.mass canvas {
+  position: absolute;
+  inset: -50%;
+  width: 200%;
+  opacity: .84;
+  animation: accrete 110s linear infinite;
+}
+.north { left: -39vw; top: -18vw }
+.south {
+  right: -39vw;
+  bottom: -18vw;
+  color: var(--warm);
+  animation-delay: -10s;
+}
+.south canvas { animation-direction: reverse }
+@keyframes accrete { to { rotate: 360deg } }
+@keyframes drift { from { translate: 0 -1.5% } to { translate: 0 1.5% } }
+.in-room .mass { opacity: .33 }
+@media (min-aspect-ratio: 17/10) {
+  .north { left: -62vh; top: -39vh }
+  .south { right: -62vh; bottom: -39vh }
+}
+@media (max-width: 860px) {
+  .mass { width: 82vw }
+  .north { left: -56vw; top: -39vw }
+  .south { right: -56vw; bottom: -39vw }
+  .in-room .mass { opacity: .14 }
+}
+@media (max-width: 560px) {
+  .mass { width: 100vw }
+  .north { left: -69vw; top: -41vw }
+  .south { right: -66vw; bottom: -66vw }
+  .in-room .mass { display: none }
+}
+@media (max-height: 700px) and (max-width: 860px) {
+  .mass { opacity: .33 }
+}

@@ -2,6 +2,8 @@ import { languagePicker, localizePage } from './localize'
 import { cardLabel } from './cards'
 import { language, setLanguage, t, translateMessage } from './i18n'
 import './style.css'
+import { avatar, atmosphere } from './universe'
+import { celebrate } from './feedback'
 import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
@@ -13,6 +15,7 @@ import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
 
+atmosphere()
 const main = $('main')
 function codePairs(code: string) {
   return (code.match(/.{1,2}/g) ?? []).map(pair => `<span>${escape(pair)}</span>`).join('')
@@ -22,7 +25,22 @@ const confirmLabel = () => `${t('Confirm')} <svg width="19" height="19" viewBox=
 const offline = 'You are offline. You need an internet connection to play with others.' as const
 let room: Room | undefined
 let currentState: State | undefined
+const theme = $('#theme')
+function updateTheme() {
+  const light = document.documentElement.classList.contains('light')
+  theme.ariaPressed = String(light)
+  theme.title = light ? t('Switch to dark theme') : t('Switch to light theme')
+  $<HTMLMetaElement>('meta[name="theme-color"]').content = light ? '#f8f8fb' : '#111218'
+}
+theme.onclick = () => {
+  const light = document.documentElement.classList.toggle('light')
+  updateTheme()
+  try { localStorage.setItem('gravito:theme', light ? 'light' : 'dark') } catch {}
+}
+updateTheme()
+
 let displayName = sessionStorage.getItem('name') || ''
+try { displayName = localStorage.getItem('gravito:name') ?? displayName } catch {}
 let code = ''
 let notice = ''
 let boardId = ''
@@ -95,7 +113,7 @@ function home(error = '', joining = false) {
       return void name.reportValidity()
     }
     displayName = name.value.trim()
-    sessionStorage.setItem('name', displayName)
+    try { localStorage.setItem('gravito:name', displayName) } catch { sessionStorage.setItem('name', displayName) }
     code = joining ? $<HTMLInputElement>('#code').value : ''
     connect()
   }
@@ -184,7 +202,7 @@ function lobby(s: State, me: string) {
       <label>${t('Rounds')} ${host ? `<select id="round-count" aria-label="${t('Rounds')}">${Array.from({ length: 30 }, (_, i) =>
         `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
     ${s.players.map((p, i) => `<div class="row person">
-      <span>${escape(p.name)}${p.id === me ? t(' (you)') : ''}</span>
+      <span>${avatar(p.name)}${escape(p.name)}${p.id === me ? t(' (you)') : ''}</span>
       ${p.ai ? host ? `<button id="ai-remove">${t('Remove AI')}</button>` : `<small>AI</small>` :
         !p.online && host ? `<button data-remove="${p.id}">${t('Remove')}</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
@@ -230,7 +248,7 @@ function sorting(s: State, self: Player, master: Player) {
       </section>`)
     }
     $('#waiting-players').innerHTML = waiting.map(p =>
-      `<div class="person">${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')
+      `<div class="person">${avatar(p.name)}${escape(p.name)}${p.online ? '' : ' · Offline'}</div>`).join('')
     return
   }
   // Other players' confirmations must not replace a board under the pointer.
@@ -240,7 +258,7 @@ function sorting(s: State, self: Player, master: Player) {
     ${role}</div>
     <p class="muted">${t('Drag each word toward the pole you associate it with most.')}</p>
     <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
-    <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(cardLabel(word))}<i aria-hidden="true"></i></button>`).join('')}</div>
+    <div id="cards">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(cardLabel(word))}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
     <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
     <div class="sr" id="position" aria-live="polite"></div>
     <button class="primary confirm-order">${confirmLabel()}</button>
@@ -306,6 +324,7 @@ function roundReview(s: State, me: string) {
   }
 }
 
+let lastCelebration = ''
 function roundSummary(s: State) {
   const end = s.turn === s.rounds
   const aiDisabled = !s.aiAvailable && s.players.some(p => p.ai)
@@ -320,6 +339,7 @@ function roundSummary(s: State) {
     <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
     <h2 id="summary-title">${t('Round summary')}</h2>
     ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
+      <span class="binary">${pairPlayers.map(p => avatar(p.name)).join('')}</span>
       <strong>${t('Closest pair this round')}</strong>
       <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(t(' and '))}</span>
       <span class="muted">${pair.points} ${t('match points')}</span>
@@ -335,6 +355,10 @@ function roundSummary(s: State) {
       : `<p class="muted">${t('Waiting for the host…')}</p>`}
     <div id="interrupt"></div>
   </section>`)
+  if (end && lastCelebration !== s.roundId) {
+    lastCelebration = s.roundId
+    celebrate()
+  }
   if (pair) $('#pair-open').onclick = () => showPairComparison(s, pairPlayers)
   if (room!.hosting) $('.round-summary .primary').onclick = () => end ? room?.reset() : room?.next()
 }
@@ -477,6 +501,7 @@ window.onpageshow = event => {
 languagePicker.onchange = () => {
   setLanguage(languagePicker.value === 'it' ? 'it' : 'en')
   localizePage()
+  updateTheme()
   message(notice)
   redraw()
 }
