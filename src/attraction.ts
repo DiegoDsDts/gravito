@@ -1,6 +1,4 @@
 const quiet = matchMedia('(prefers-reduced-motion: reduce)')
-const cool = '#87a6ff'
-const warm = '#ff845e'
 
 // The small canvas covers just the vertical axis of the logo, behind the words.
 // Each grain spirals in from the space between the poles. A held word creates
@@ -56,11 +54,9 @@ export function attraction(list: HTMLElement) {
   function draw(now: number) {
     if (!list.isConnected) return stop()
     const held = position !== undefined && !quiet.matches
-    // Render slowly at rest, at display speed while dragging.
-    if (!held && strength < .01 && now - last < 42) {
-      frame = requestAnimationFrame(draw)
-      return
-    }
+    const light = document.documentElement.classList.contains('light')
+    const cool = light ? '#4264bc' : '#87a6ff'
+    const warm = light ? '#c55030' : '#ff845e'
     const dt = Math.min(.065, (now - last) / 1000)
     last = now
     frame = quiet.matches ? 0 : requestAnimationFrame(draw)
@@ -95,7 +91,7 @@ export function attraction(list: HTMLElement) {
       const py = y + (well - y) * pull
       const distance = Math.hypot(px, Math.abs(py - middle) - extent)
       if (distance < radius || px > radius + 12) continue
-      c.globalAlpha = Math.min(1, g.phase * 9, t * 12) * (.22 + .38 * g.width)
+      c.globalAlpha = Math.min(1, g.phase * 9, t * 12) * (.22 + .38 * g.width) * (light ? 1.12 : 1)
       c.fillStyle = py < middle ? cool : warm
       c.beginPath()
       c.arc(axis + px, py, g.size * (1 + .25 * pull), 0, Math.PI * 2)
@@ -124,11 +120,16 @@ export function attraction(list: HTMLElement) {
 
   function stop() {
     observer.disconnect()
+    theme.disconnect()
     quiet.removeEventListener('change', size)
     cancelAnimationFrame(frame)
   }
   const observer = new ResizeObserver(size)
   observer.observe(list)
+  const theme = new MutationObserver(() => {
+    if (!frame) frame = requestAnimationFrame(draw)
+  })
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   quiet.addEventListener('change', size)
   return (value?: number) => { position = value }
 }

@@ -1,5 +1,6 @@
 import { languagePicker, localizePage } from './localize'
-import { cardLabel } from './cards'
+import { Game } from './engine'
+import { cardLabel, practiceDeck } from './cards'
 import { language, setLanguage, t, translateMessage } from './i18n'
 import './style.css'
 import { avatar, atmosphere } from './universe'
@@ -13,27 +14,28 @@ import { rankingMarkup } from './ranking'
 import { colorForGap } from './card-colors'
 import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
-import { validName, type State, type Player } from './protocol'
+import { validAIPin, validName, type State, type Player } from './protocol'
 
 atmosphere()
+const offlinePractice = $('#offline-practice')
 const main = $('main')
 function codePairs(code: string) {
   return (code.match(/.{1,2}/g) ?? []).map(pair => `<span>${escape(pair)}</span>`).join('')
 }
 const confirmLabel = () => `${t('Confirm')} <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>`
-const offline = 'You are offline. You need an internet connection to play with others.' as const
+let practice: Game | undefined
 let room: Room | undefined
 let currentState: State | undefined
-const theme = $('#theme')
+$('#settings-open').onclick = () => $<HTMLDialogElement>('#settings').showModal()
+const theme = $<HTMLInputElement>('#theme')
 function updateTheme() {
   const light = document.documentElement.classList.contains('light')
-  theme.ariaPressed = String(light)
-  theme.title = light ? t('Switch to dark theme') : t('Switch to light theme')
+  theme.checked = !light
   $<HTMLMetaElement>('meta[name="theme-color"]').content = light ? '#f8f8fb' : '#111218'
 }
-theme.onclick = () => {
-  const light = document.documentElement.classList.toggle('light')
+theme.onchange = () => {
+  const light = document.documentElement.classList.toggle('light', !theme.checked)
   updateTheme()
   try { localStorage.setItem('gravito:theme', light ? 'light' : 'dark') } catch {}
 }
@@ -50,27 +52,32 @@ let redraw: () => void
 
 function message(text: string) {
   notice = text
-  $('#notice').textContent = translateMessage(navigator.onLine ? text : offline)
+  $('#notice').textContent = navigator.onLine || practice ? translateMessage(text) : t('You are offline.')
 }
 
 function show(html: string) {
   main.innerHTML = html
+  if (main.querySelector('.home')) main.after(offlinePractice)
+  else main.before(offlinePractice)
   window.scrollTo(0, 0)
 }
 function header() {
-  $('#brand').innerHTML = room ? logo + 'Gravito' :
+  const playing = !!room || !!practice
+  offlinePractice.hidden = navigator.onLine || !!practice
+  $('#brand').innerHTML = playing ? logo + 'Gravito' :
     `<span class="status">` + (navigator.onLine ? 'Online' : 'Offline') + `</span>`
   const copy = $('#room-code')
   copy.hidden = !room
   copy.innerHTML = codePairs(room?.code ?? '')
-  $('#leave').hidden = !room
-  document.documentElement.classList.toggle('in-room', !!room)
+  $('#leave').hidden = !playing
+  document.documentElement.classList.toggle('in-room', playing)
 }
 
 function home(error = '', joining = false) {
   redraw = () => home(notice, joining)
   room?.disconnect()
   room = undefined
+  pendingPin = undefined
   updateRanking(undefined)
   const pairDialog = $<HTMLDialogElement>('#pair-dialog')
   if (pairDialog.open) pairDialog.close()
@@ -127,7 +134,20 @@ function connect(saved?: SavedRoom) {
   }
 
   room = new Room(displayName, code, {
-    notice: message, update: render,
+    update: render,
+    notice: text => {
+      if (text) clearPendingPin()
+      message(text)
+    },
+    pinRejected: reason => {
+      if (!pendingPin) return
+      try {
+        if (localStorage.getItem(pinKey) === pendingPin) localStorage.removeItem(pinKey)
+      } catch {}
+      clearPendingPin()
+      $('#pin-error').textContent = translateMessage(reason)
+      aiDialog.showModal()
+    },
     failed: reason => {
       const session = savedRoom()
       if (session) retryRoom(session, reason)
@@ -153,6 +173,30 @@ function retryRoom(saved: SavedRoom, reason: string) {
     <button class="primary">${t('Reconnect')}</button><button class="back">${t('Leave room')}</button></section>`)
   $('main .primary').onclick = () => connect(saved)
   $('.back').onclick = exitRoom
+}
+
+function nextPracticeRound() {
+  if (!practice) return
+  practice.next()
+  render(practice.state, practice.state.master)
+}
+
+offlinePractice.onclick = () => {
+  room?.disconnect()
+  room = undefined
+  pendingPin = undefined
+  practice = new Game(displayName || 'Player', practiceDeck)
+  header()
+  message('')
+  nextPracticeRound()
+}
+
+function finishPractice() {
+  practice = undefined
+  boardId = ''
+  const saved = savedRoom()
+  if (saved) connect(saved)
+  else home()
 }
 
 function exitRoom() {
@@ -223,7 +267,15 @@ function lobby(s: State, me: string) {
     rounds.onchange = randomPoles.onchange = configure
     $('main .primary').onclick = () => room?.next()
     const add = main.querySelector<HTMLButtonElement>('#ai-add')
-    if (add) add.onclick = () => $<HTMLDialogElement>('#ai-dialog').showModal()
+    if (add) {
+      add.disabled = !!pendingPin
+      add.onclick = () => {
+        let saved: string | null = null
+        try { saved = localStorage.getItem(pinKey) } catch {}
+        if (validAIPin(saved)) requestAI(saved)
+        else aiDialog.showModal()
+      }
+    }
     const removeAI = main.querySelector<HTMLButtonElement>('#ai-remove')
     if (removeAI) removeAI.onclick = () => room?.manageAI('ai-remove')
     main.querySelectorAll<HTMLElement>('[data-remove]').forEach(el => el.onclick = () => room?.remove(el.dataset.remove!))
@@ -256,7 +308,6 @@ function sorting(s: State, self: Player, master: Player) {
   show(`<section class="board">
     <div class="row"><span class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</span>
     ${role}</div>
-    <p class="muted">${t('Drag each word toward the pole you associate it with most.')}</p>
     <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
     <div id="cards">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(cardLabel(word))}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
     <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
@@ -264,7 +315,9 @@ function sorting(s: State, self: Player, master: Player) {
     <button class="primary confirm-order">${confirmLabel()}</button>
     <div id="interrupt"></div>
   </section>`)
-  sortable($('#cards'), order, () => saveOrder(s.roundId, order))
+  sortable($('#cards'), order, () => {
+    if (!practice) saveOrder(s.roundId, order)
+  })
   const submit = $<HTMLButtonElement>('main .primary')
   if (pending) {
     submit.disabled = true
@@ -272,6 +325,10 @@ function sorting(s: State, self: Player, master: Player) {
   }
   submit.onclick = () => {
     if (pending) return
+    if (practice) {
+      if (practice.submit(self.id, s.roundId, order)) render(practice.state, self.id)
+      return
+    }
     pending = true
     submit.disabled = true
     submit.textContent = t('Sending…')
@@ -395,12 +452,17 @@ function updateRanking(state: State | undefined) {
 
 function trainingSummary(s: State) {
   const end = s.turn === s.rounds
+  const done = practice ? t('Finish practice') : t('Back to room')
   show(`<section class="panel">
     <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
     <h2>${end ? t('Practice complete') : t('Round complete')}</h2>
-    <button class="primary">${end ? t('Back to room') : t('Next round')}</button>
+    <button class="primary">${end ? done : t('Next round')}</button>
   </section>`)
-  $('main .primary').onclick = () => end ? room?.reset() : room?.next()
+  $('main .primary').onclick = () => {
+    if (practice) return end ? finishPractice() : nextPracticeRound()
+    if (end) room?.reset()
+    else room?.next()
+  }
 }
 
 function render(state: State, me: string) {
@@ -408,6 +470,10 @@ function render(state: State, me: string) {
     // Rebuild translated markup without changing the socket, round or private order.
     main.replaceChildren()
     render(state, me)
+  }
+  if (pendingPin && state.players.some(player => player.ai)) {
+    try { localStorage.setItem(pinKey, pendingPin) } catch {}
+    pendingPin = undefined
   }
   updateRanking(state)
   const pairDialog = $<HTMLDialogElement>('#pair-dialog')
@@ -455,15 +521,35 @@ function render(state: State, me: string) {
   }
 }
 
+const pinKey = 'gravito:ai-pin'
+let pendingPin: string | undefined
+function clearPendingPin() {
+  pendingPin = undefined
+  const add = main.querySelector<HTMLButtonElement>('#ai-add')
+  if (add) add.disabled = false
+}
+
+function requestAI(pin: string) {
+  const add = main.querySelector<HTMLButtonElement>('#ai-add')
+  if (!room || pendingPin || !add) return
+  pendingPin = pin
+  add.disabled = true
+  room.addAI(pin)
+}
+
 const aiDialog = $<HTMLDialogElement>('#ai-dialog')
 const aiPin = $<HTMLInputElement>('#ai-pin')
 $<HTMLFormElement>('#ai-form').onsubmit = event => {
   event.preventDefault()
   message('')
-  room?.addAI(aiPin.value)
+  requestAI(aiPin.value)
   aiDialog.close()
 }
-aiDialog.onclose = () => { aiPin.value = ''; aiPin.setCustomValidity('') }
+aiDialog.onclose = () => {
+  aiPin.value = ''
+  aiPin.setCustomValidity('')
+  $('#pin-error').textContent = ''
+}
 
 $('#ranking-open').onclick = () => {
   if (!currentState) return
@@ -471,7 +557,9 @@ $('#ranking-open').onclick = () => {
   $<HTMLDialogElement>('#ranking-dialog').showModal()
 }
 $('#help').onclick = () => $<HTMLDialogElement>('#rules').showModal()
-$('#leave').onclick = () => confirmAction(t('Leave the room?'), room?.hosting ?
+$('#leave').onclick = () => practice
+  ? confirmAction(t('Leave practice?'), t('Your practice session will end.'), t('Leave'), finishPractice)
+  : confirmAction(t('Leave the room?'), room?.hosting ?
   t('You are the host. The room will close for everyone.') : t('You will leave the current game.'), t('Leave'), exitRoom)
 $('#room-code').onclick = copyCode
 for (const dialog of document.querySelectorAll('dialog')) {

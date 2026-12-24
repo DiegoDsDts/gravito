@@ -8,7 +8,7 @@ export const languagePicker = $<HTMLSelectElement>('#language')
 export function localizePage() {
   document.documentElement.lang = language
   languagePicker.value = language
-  languagePicker.setAttribute('aria-label', t('Language'))
+  $('#language-label').textContent = t('Language')
   $<HTMLMetaElement>('meta[name="description"]').content =
     t('Arrange seven words between two poles and see how closely you match the other players.')
   $('#room-code').setAttribute('aria-label', t('Copy room code'))
@@ -19,9 +19,13 @@ export function localizePage() {
   $('#ranking-dialog button').textContent = $('#pair-dialog button').textContent = t('Close')
   $('#help').setAttribute('aria-label', t('Rules'))
   $('#help span').textContent = $('#rules-title').textContent = t('Rules')
-  $('#theme').setAttribute('aria-label', t('Light theme'))
-  $('#sound').setAttribute('aria-label', t('Sounds'))
-  $('#sound').title = t('Sounds')
+  $('#settings-open').setAttribute('aria-label', t('Settings'))
+  $('#settings-open').title = $('#settings-title').textContent = t('Settings')
+  $('#theme-label').textContent = t('Night mode')
+  $('#sound-label').textContent = t('Sounds')
+  $('#haptics-label').textContent = t('Haptic feedback')
+  $('#settings button').textContent = t('Close')
+  $('#offline-practice').textContent = t('Offline practice')
   $('#rules-body').innerHTML = language === 'it' ? italianRules : englishRules
   $('#rules button').textContent = t('Got it')
   $('#leave').textContent = t('Leave')

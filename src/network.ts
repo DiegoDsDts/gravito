@@ -6,6 +6,7 @@ const reconnecting = 'Connection lost. Reconnecting…'
 interface Events {
   update: (state: State, me: string) => void
   notice: (message: string) => void
+  pinRejected: (reason: string) => void
   failed: (message: string) => void
 }
 
@@ -57,7 +58,10 @@ export class Room {
       this.lastSeen = Date.now()
       if (event.data === 'pong') return
       const msg = JSON.parse(event.data) as Reply
-      if (msg.type === 'notice') return this.events.notice(msg.message)
+      if (msg.type === 'notice') {
+        if (msg.pinRejected) this.events.pinRejected(msg.message)
+        return this.events.notice(msg.message)
+      }
       if (msg.type === 'error') {
         this.disconnect()
         if (msg.collision && this.mode === 'create' && ++this.collisions < 5) {

@@ -333,7 +333,7 @@ export class GameRoom extends DurableObject<Env> {
     const state = game.state
     let allowed = false
     try { allowed = await this.budget.checkPin(this.ctx.id.toString(), pin) } catch { /* Fail closed. */ }
-    if (!allowed) return this.send(socket, { type: 'notice', message: 'Invalid AI code or too many attempts. Try again in a few minutes.' })
+    if (!allowed) return this.send(socket, { type: 'notice', pinRejected: true, message: 'Invalid AI code or too many attempts. Try again in a few minutes.' })
     if (this.game !== game || game.state !== state || this.member(socket) !== state.players[0].id ||
       state.phase !== 'lobby' || state.players.length >= maxPlayers || state.players.some(p => p.ai)) return
     game.join(aiName).ai = true

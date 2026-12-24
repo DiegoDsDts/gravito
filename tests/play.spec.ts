@@ -33,6 +33,12 @@ async function enter(browser: Browser, name: string, code?: string) {
   return page
 }
 
+async function chooseLanguage(page: Page, language: 'it' | 'en') {
+  await page.locator('#settings-open').click()
+  await page.locator('#language').selectOption(language)
+  await page.locator('#settings button').click()
+}
+
 async function drag(page: Page) {
   const first = page.locator('#cards button').first()
   const last = page.locator('#cards button').last()
@@ -239,6 +245,14 @@ test('Manifest, cache and offline startup', async () => {
   expect(response?.fromServiceWorker()).toBe(true)
   await expect(page.locator('h1')).toHaveText('Gravito')
   await expect(page.locator('#notice')).toContainText('offline')
+  await page.locator('#offline-practice').click()
+  for (let turn = 1; turn <= 5; turn++) {
+    await expect(page.locator('#cards button')).toHaveCount(7)
+    await page.locator('#cards button').first().press('ArrowDown')
+    await page.locator('.confirm-order').click()
+    await page.getByRole('button', { name: turn === 5 ? 'Finish practice' : 'Next round' }).click()
+  }
+  await expect(page.locator('#offline-practice')).toBeVisible()
   await context.close()
 })
 
@@ -258,6 +272,21 @@ test('Game with GravitAI as Master and explanations', async ({ browser }) => {
   await field.evaluate((input, value) => { (input as HTMLInputElement).value = value }, pin)
   await host.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(host.getByText('GravitAI', { exact: true })).toBeVisible()
+  if (mock) {
+    await host.locator('#ai-remove').click()
+    await expect(host.locator('#ai-add')).toBeVisible()
+    await host.reload()
+    await host.locator('#ai-add').click()
+    await expect(host.locator('#ai-remove')).toBeVisible()
+    await host.locator('#ai-remove').click()
+    await host.evaluate(() => localStorage.setItem('gravito:ai-pin', '87654321'))
+    await host.locator('#ai-add').click()
+    await expect(field).toBeVisible()
+    expect(await host.evaluate(() => localStorage.getItem('gravito:ai-pin'))).toBeNull()
+    await field.fill(pin)
+    await host.locator('#ai-form button').click()
+    await expect(host.locator('#ai-remove')).toBeVisible()
+  }
   await host.getByLabel('Rounds').selectOption(String(rounds))
   await host.getByRole('button', { name: 'Start game' }).click()
   for (let turn = 1; turn <= rounds; turn++) {
@@ -273,9 +302,9 @@ test('Game with GravitAI as Master and explanations', async ({ browser }) => {
       await expect(host.locator('.is-revealed')).toHaveCount(2 * (step + 1))
       await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: .+/)
       if (mock && turn === 1 && step === 0) {
-        await host.locator('#language').selectOption('it')
+        await chooseLanguage(host, 'it')
         await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: Associazione di prova w[1-7]$/)
-        await host.locator('#language').selectOption('en')
+        await chooseLanguage(host, 'en')
       }
       if (turn === 2 && step === 0) {
         const latest = await host.locator('#ai-explanation').innerText()
@@ -364,11 +393,30 @@ test('Ten players, offline recovery and Master rotation', async ({ browser }) =>
   await Promise.all(players.map(page => page.close()))
 })
 
+test('Offline practice keeps a disconnected player’s room and draft', async ({ browser }) => {
+  const host = await enter(browser, 'Nina')
+  const code = await host.locator('#copy b').innerText()
+  await host.getByText('Start practice').click()
+  const card = host.locator('#cards button').first()
+  await card.press('ArrowDown')
+  const draft = await card.getAttribute('aria-label')
+  await host.context().setOffline(true)
+  await host.locator('#offline-practice').click()
+  await expect(host.locator('#room-code')).toBeHidden()
+  await card.press('ArrowDown')
+  await host.context().setOffline(false)
+  await host.locator('#leave').click()
+  await host.locator('#confirm button[value=ok]').click()
+  await expect(host.locator('#room-code')).toHaveText(code)
+  await expect(host.getByRole('button', { name: draft!, exact: true })).toBeVisible()
+  await host.close()
+})
+
 test('Mixed-language rooms preserve cards, drafts and scores across language changes', async ({ browser }) => {
   const host = await enter(browser, 'Ada')
   const code = await host.locator('#copy b').innerText()
   const guest = await enter(browser, 'Bruno', code)
-  await guest.locator('#language').selectOption('it')
+  await chooseLanguage(guest, 'it')
   await expect(guest.locator('html')).toHaveAttribute('lang', 'it')
   await expect(guest.locator('h1')).toHaveText('Stanza')
   await expect(host.locator('h1')).toHaveText('Room')
@@ -386,9 +434,9 @@ test('Mixed-language rooms preserve cards, drafts and scores across language cha
   const italian = await cards.locator('b').allTextContents()
   const poles = await guest.locator('.pole').allTextContents()
   await cards.first().press('ArrowDown')
-  await guest.locator('#language').selectOption('en')
+  await chooseLanguage(guest, 'en')
   await expect(cards.nth(1)).toHaveAttribute('aria-label', /position 2$/)
-  await guest.locator('#language').selectOption('it')
+  await chooseLanguage(guest, 'it')
   await guest.reload()
   await expect(cards.nth(1)).toHaveAttribute('aria-label', /posizione 2$/)
   await expect(guest.locator('.pole')).toHaveText(poles)
@@ -416,7 +464,7 @@ test('Italian browser defaults and validation follow the selected language', asy
   const validation = () => page.locator('#name').evaluate(el => (el as HTMLInputElement).validationMessage)
   expect(await validation()).toBe('Inserisci il tuo nome.')
   await page.locator('#name').fill('Ada')
-  await page.locator('#language').selectOption('en')
+  await chooseLanguage(page, 'en')
   await expect(page.locator('#name')).toHaveValue('Ada')
   await page.reload()
   await expect(page.locator('#language')).toHaveValue('en')
@@ -428,9 +476,13 @@ test('Italian browser defaults and validation follow the selected language', asy
 test('Sound preferences, reduced motion and sorting on a small screen', async ({ browser }) => {
   const page = await enter(browser, 'Nina')
   await page.setViewportSize({width: 320, height: 640})
-  const sound = page.getByRole('button', { name: 'Sounds' })
-  await expect(sound).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#settings-open').click()
+  const sound = page.locator('#sound')
+  await expect(sound).toBeChecked()
   await sound.click()
+  await page.locator('#theme').click()
+  await page.locator('#haptics').click()
+  await page.locator('#settings button').click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByText('Start practice').click()
   await page.waitForSelector('#cards')
@@ -445,7 +497,9 @@ test('Sound preferences, reduced motion and sorting on a small screen', async ({
   expect(axis.every(dot => Math.abs(dot.x - axis[0].x) < .5)).toBe(true)
   expect(axis[0].width).toBeGreaterThan(axis[3].width)
   expect(axis[6].width).toBeCloseTo(axis[0].width)
-  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await expect(sound).not.toBeChecked()
+  await expect(page.locator('html')).toHaveClass(/light/)
+  await expect(page.locator('#haptics')).not.toBeChecked()
   await expect(page.locator('.confirm-order')).toBeInViewport({ratio: 1})
   await card.press('Space')
   await card.press('ArrowDown')

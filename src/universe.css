@@ -26,7 +26,6 @@
   color: var(--cool);
   background: radial-gradient(circle closest-side, transparent 34%, currentColor 100%);
   opacity: .76;
-  animation: drift 12s ease-in-out infinite alternate;
 }
 .mass::before {
   content: '';
@@ -48,11 +47,9 @@
   right: -39vw;
   bottom: -18vw;
   color: var(--warm);
-  animation-delay: -10s;
 }
 .south canvas { animation-direction: reverse }
 @keyframes accrete { to { rotate: 360deg } }
-@keyframes drift { from { translate: 0 -1.5% } to { translate: 0 1.5% } }
 .in-room .mass { opacity: .33 }
 @media (min-aspect-ratio: 17/10) {
   .north { left: -62vh; top: -39vh }
@@ -73,3 +70,5 @@
 @media (max-height: 700px) and (max-width: 860px) {
   .mass { opacity: .33 }
 }
+
+.light .mass canvas { opacity: 1; filter: brightness(.72) saturate(1.15) }

@@ -51,7 +51,7 @@ export type Request =
 export type Reply =
   | { type: 'state', me: string, state: State }
   | { type: 'error', message: string, collision?: boolean }
-  | { type: 'notice', message: string }
+  | { type: 'notice', message: string, pinRejected?: boolean }
 
 export function validName(name: unknown): name is string {
   return typeof name === 'string' && name.trim().length > 0 && name.length <= 18 && !/[\x00-\x1f]/.test(name)

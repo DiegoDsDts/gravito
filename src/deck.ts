@@ -1,3 +1,5 @@
+import type { Deck } from './engine'
+
 // Each card occupies two adjacent columns. Deck labels never contain commas.
 export type Card = [english: string, italian: string]
 
@@ -12,5 +14,12 @@ export function readDeck(words: string, poles: string) {
       const [a, b, c, d] = row.split(',')
       return [[a, b], [c, d]] as [Card, Card]
     }),
+  }
+}
+
+export function gameDeck(cards: ReturnType<typeof readDeck>): Deck {
+  return {
+    words: cards.words.map(([english]) => english),
+    pairs: cards.pairs.map(([a, b]) => [a[0], b[0]]),
   }
 }

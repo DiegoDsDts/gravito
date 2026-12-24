@@ -1,32 +1,20 @@
 # Gravito
 
-Arrange seven words between two poles and try to match the Master’s choices. Play in a browser with up to 20 participants, practice alone without scoring, or add GravitAI if the server has it enabled.
+Gravito is a browser game by Diego Soranzo. Arrange seven words between two poles and see how closely your associations match your friends’ choices.
 
-## Choose a language
+## How to play
 
-Use the **EN / IT** selector in the header at any time. The app starts in Italian for Italian browsers and English otherwise. It remembers your choice on this device. Changing language keeps your room, card order and score. Other players can choose independently.
+1. Create a room and share its six-digit code. The host chooses the number of rounds and can add GravitAI.
+2. Everyone, including the Master, secretly orders the same seven words. Drag each word toward the pole it fits best, then confirm.
+3. The Master reveals positions **1, 7, 2, 6, 3, 5, 4**. Each word appears on every board. Take turns explaining your choices.
 
-## Play a game
+Start each round with 24 points and lose one for each place a word differs from the Master’s order. The Master earns the best other player’s score. The role rotates each round and the highest total wins. Two players share a score. The closest pair earns no extra points.
 
-1. Enter a name, create a room and share the six-digit code privately. Anyone who knows it can join from their own device while the room is in the lobby.
-2. The host chooses 1–30 rounds. **Classic pairs** draws a preset pair. **Random poles** draws two distinct poles independently from the full deck. Both modes randomize which pole appears at the top.
-3. Everyone, including the Master, arranges the same seven words in secret. Drag each word toward the pole it fits best, then press **Confirm**. With a keyboard, focus a card and use ↑ or ↓. You can also pick it up with Space, move it and press Space again to drop it or Esc to cancel.
-4. Once everyone confirms, the Master reveals positions **1, 7, 2, 6, 3, 5, 4**. Each reveal shows the same word on all boards. Take turns explaining your choices, starting with the Master. Scroll sideways to see more players. The Master’s board stays visible.
-5. The host opens **Round summary** and advances the game. The Master role rotates in joining order.
+## Installation and local storage
 
-The host can add GravitAI with an eight-digit access code, including for a two-player game. Its explanation appears below the boards one word at a time. When the AI is Master, the host reveals its cards.
+Install from Chrome on Android or use **Share → Add to Home Screen** in Safari on iOS. After the first online load, the service worker caches the app, rules and decks. **Offline practice** runs five unscored rounds locally. Multiplayer and GravitAI require a connection.
 
-### Scoring
-
-Distance is the sum of the seven absolute position differences from the Master’s list. Each player earns **24 − distance** points, from 0 to 24. A word placed third instead of fifth costs 2 points. The badge shows the loss. Colors run from green for a match to red for a six-place gap.
-
-The Master earns the best other player’s **round score**. The Master’s card colors use the smallest gap **for each word**, which can come from different players. The highest total wins. Two players share a score and aim for the highest total together.
-
-**Standings** shows completed rounds. The summary also compares every pair, including pairs without the Master, using 24 minus the distance between their lists. Tap the unique closest pair to compare both boards by color without scores. Tied pairs receive no highlight. This comparison awards no extra points. Pair names and players tied in the standings appear in alphabetical order.
-
-### Install and reconnect
-
-On Android, open the HTTPS address in Chrome and choose **Install app** or **Add to Home screen**. On iPhone or iPad, use Safari’s **Share → Add to Home Screen** and enable **Open as Web App** if available. After the first online load, the home screen and rules work offline. Playing requires a connection.
+Your browser remembers your language, night mode and sound preferences, along with vibration settings on supported phones. Each player can switch languages independently. When the host adds GravitAI successfully, the browser stores the eight-digit PIN in local storage. The server checks it again on every addition. If rejected, the app clears the saved PIN and prompts for a replacement.
 
 The current tab stores the session token and draft. Return to the same tab, wait for automatic reconnection or press **Reconnect** if prompted. Reloading the tab also works. The room survives a host disconnect. Wait for the host or Master to return for actions that require them. If the host permanently loses the session, create a new room.
 

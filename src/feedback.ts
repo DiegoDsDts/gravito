@@ -1,17 +1,21 @@
 const quiet = matchMedia('(prefers-reduced-motion: reduce)')
-const sound = document.querySelector<HTMLButtonElement>('#sound')!
+const sound = document.querySelector<HTMLInputElement>('#sound')!
+const haptics = document.querySelector<HTMLInputElement>('#haptics')!
+const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches
+haptics.parentElement!.hidden = !mobile || typeof navigator.vibrate !== 'function'
 let audio: AudioContext | undefined
 const notes = [880, 740, 659, 554, 494, 440, 370] // A major pentatonic
-try { sound.ariaPressed = String(localStorage.getItem('gravito:sound') !== 'off') } catch {}
-sound.onclick = () => {
-  const enabled = sound.ariaPressed !== 'true'
-  sound.ariaPressed = String(enabled)
-  try { localStorage.setItem('gravito:sound', enabled ? 'on' : 'off') } catch {}
-  if (enabled) tone(659)
+for (const control of [sound, haptics]) {
+  const key = 'gravito:' + control.id
+  try { control.checked = localStorage.getItem(key) !== 'off' } catch {}
+  control.onchange = () => {
+    try { localStorage.setItem(key, control.checked ? 'on' : 'off') } catch {}
+    if (control === sound && control.checked) tone(659)
+  }
 }
 
 function tone(hz: number, duration = .14, level = .045) {
-  if (sound.ariaPressed !== 'true' || !window.AudioContext) return
+  if (!sound.checked || !window.AudioContext) return
   try {
     audio ??= new AudioContext()
     if (audio.state === 'suspended') void audio.resume().catch(() => {})
@@ -109,7 +113,7 @@ export function lift(card: HTMLElement, list: HTMLElement, index: number) {
       slot = target
       highlight()
       tone(notes[target])
-      if (!quiet.matches) navigator.vibrate?.(6)
+      if (mobile && haptics.checked && !quiet.matches) navigator.vibrate?.(6)
     },
     end(cancel: boolean) {
       poles.forEach(pole => pole.style.removeProperty('--pull'))
