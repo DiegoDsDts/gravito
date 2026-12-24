@@ -1,3 +1,4 @@
+import { language } from './i18n'
 import { saveRoom, type SavedRoom } from './session'
 import type { Reply, Request, State } from './protocol'
 
@@ -43,8 +44,12 @@ export class Room {
     this.attempts++
     const url = new URL('/api/rooms/' + this.code, location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    url.search = new URLSearchParams({ name: this.name, mode: this.mode }).toString()
+    url.search = new URLSearchParams({ name: this.name, mode: this.mode, language }).toString()
+    const requestedLanguage = language
     const socket = this.socket = new WebSocket(url, this.token)
+    socket.onopen = () => {
+      if (this.socket === socket && requestedLanguage !== language) this.updateLanguage()
+    }
     this.retry = window.setTimeout(() => this.lost(), 14000)
     socket.onclose = event => {
       if (this.socket !== socket) return
@@ -111,8 +116,11 @@ export class Room {
   submit(roundId: string, order: string[]) { this.send({ type: 'submit', roundId, order }) }
   reveal(roundId: string, position: number, step: number) { this.send({ type: 'reveal', roundId, position, step }) }
   showSummary(roundId: string) { this.send({ type: 'summary', roundId }) }
-  configure(rounds: number, randomPoles: boolean) {
-    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, randomPoles })
+  updateLanguage() {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'language', language }))
+  }
+  configure(rounds: number, randomPoles: boolean, permanentAI: boolean) {
+    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, randomPoles, permanentAI })
   }
   addAI(pin: string) { if (this.state) this.send({ type: 'ai-add', roundId: this.state.roundId, pin }) }
   manageAI(type: 'ai-remove' | 'ai-retry' | 'ai-abandon') {

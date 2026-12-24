@@ -35,7 +35,8 @@ function client(code, name, mode, token = crypto.randomUUID()) {
     const frame = JSON.parse(data)
     if (frame.type === 'state' && frame.state.phase !== 'results') {
       assert.deepEqual(frame.state.results, [])
-      assert.ok(!data.includes('"decision"') && !data.includes('"explanations"') && !data.includes('"order"'))
+      assert.equal((data.match(/"explanations":/g) ?? []).length, frame.state.revealed?.length ?? 0)
+      assert.ok(!data.includes('"decision"') && !data.includes('"order"'))
     }
     frames.push(frame)
   })
@@ -92,9 +93,9 @@ async function play(host, guests, state, bot) {
     controller.send('reveal', roundId, { position, step })
     done = await host.state(s => s.revealed?.length === step + 1)
     for (const item of done.revealed) {
-      const id = 'w' + (words.indexOf(item.word) + 1)
-      assert.equal(item.aiExplanation, 'Sample association ' + id)
-      assert.equal(item.aiExplanationIt, 'Associazione di prova ' + id)
+      const expected = { en: 'Sample association ' + item.word }
+      if (guests.length) expected.it = 'Associazione di prova ' + item.word
+      assert.deepEqual(item.explanations, expected)
     }
   }
   assert.equal(done.phase, 'results')
@@ -159,6 +160,7 @@ try {
   group.host.send('ai-remove')
   await group.host.state(s => !s.players.some(p => p.ai))
   bot = await add(group.host)
+  group.guests[0].send('language', '', { language: 'it' })
   await configure(group.host, 1)
   group.host.send('next')
   await play(group.host, group.guests, await group.host.state(s => s.phase === 'sorting'), bot)
@@ -229,15 +231,15 @@ try {
   b.host.send('next')
   const parallel = await Promise.all([a.host, b.host].map(h =>
     h.state(s => s.players[1].ready || s.aiStatus?.state === 'failed')))
-  assert.equal(parallel.filter(s => s.players[1].ready).length, 1)
-  assert.equal((await control('stats')).ledger[0].calls, 60)
-  assert.equal((await control('stats')).calls, after.calls + 3)
+  assert.equal(parallel.filter(s => s.players[1].ready).length, 2)
+  assert.equal((await control('stats')).ledger[0].calls, 61)
+  assert.equal((await control('stats')).calls, after.calls + 4)
   await control('money')
   const capped = await enter('100017')
   await add(capped.host)
   capped.host.send('next')
   await capped.host.state(s => s.aiStatus?.state === 'failed')
-  assert.equal((await control('stats')).calls, after.calls + 3)
+  assert.equal((await control('stats')).calls, after.calls + 4)
   capped.host.send('leave')
 
   const expiring = await enter('100009')

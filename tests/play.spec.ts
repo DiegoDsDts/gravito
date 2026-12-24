@@ -300,21 +300,28 @@ test('Game with GravitAI as Master and explanations', async ({ browser }) => {
     for (const [step, position] of [1, 7, 2, 6, 3, 5, 4].entries()) {
       await host.getByRole('button', { name: 'Reveal card ' + position }).click()
       await expect(host.locator('.is-revealed')).toHaveCount(2 * (step + 1))
-      await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: .+/)
+      await expect(host.locator('#ai-explanation p')).toHaveText(mock ? /^Sample association / : /.+/)
       if (mock && turn === 1 && step === 0) {
         await chooseLanguage(host, 'it')
-        await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: Associazione di prova w[1-7]$/)
+        await expect(host.locator('#ai-explanation p')).toHaveAttribute('lang', 'en')
+        await expect(host.locator('#ai-explanation')).toContainText('Nuova lingua dal prossimo turno')
         await chooseLanguage(host, 'en')
       }
       if (turn === 2 && step === 0) {
-        const latest = await host.locator('#ai-explanation').innerText()
+        const latest = await host.locator('#ai-explanation p').innerText()
         await host.reload()
-        await expect(host.locator('#ai-explanation')).toHaveText(latest)
+        await expect(host.locator('#ai-explanation p')).toHaveText(latest)
         await expect(host.locator('.is-master .board-player b')).toHaveText('GravitAI')
       }
     }
+    const first = host.locator('.is-master .explain-card').first()
+    await first.click()
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    if (mock) await expect(host.locator('#ai-explanation p')).toHaveText('Sample association ' + await first.getAttribute('data-word'))
     await expect(host.locator('.round-points')).toHaveText([/^\d+ points$/, /^\d+ points$/])
     await host.getByRole('button', { name: 'Round summary' }).click()
+    await host.locator('.ai-history > summary').click()
+    await expect(host.locator('.ai-history details')).toHaveCount(7)
     if (turn < rounds) await host.getByRole('button', { name: 'Next round' }).click()
   }
   await expect(host.locator('.round-outcome')).toHaveText(/^Total score · \d+$/)
@@ -517,4 +524,43 @@ test('Sound preferences, reduced motion and sorting on a small screen', async ({
   await expect(card.locator('span')).toHaveText('2')
   await expect.poll(() => page.locator('#field').evaluate((el: HTMLCanvasElement) => el.width)).toBe(0)
   await page.close()
+})
+
+test('Permanent GravitAI and next-round language preference', async ({ browser }) => {
+  test.skip(process.env.GRAVITO_TEST_AI_MOCK !== '1' || !!process.env.GRAVITO_TEST_URL)
+  const host = await enter(browser, 'Ada')
+  const option = host.locator('#permanent-ai')
+  await expect(option).toHaveCount(0)
+  await host.locator('#ai-add').click()
+  await host.getByLabel('AI access code').fill('01234567')
+  await host.locator('#ai-form button').click()
+  await expect(option).toBeVisible()
+  await expect(option).not.toBeChecked()
+  await option.check()
+  await host.getByLabel('Rounds').selectOption('2')
+  await host.getByText('Start game').click()
+  for (const turn of [1, 2]) {
+    await expect(host.locator('.master-badge')).toContainText('GravitAI')
+    await host.locator('main .primary').click()
+    await expect(host.locator('.reveal-action:visible')).toHaveCount(1)
+    if (turn === 1) await chooseLanguage(host, 'it')
+    for (let i = 0; i < 7; i++) {
+      await host.locator('.reveal-action:visible').click()
+      await expect(host.locator('.explain-card')).toHaveCount(2 * (i + 1))
+    }
+    await expect(host.locator('#ai-explanation p')).toHaveAttribute('lang', turn === 1 ? 'en' : 'it')
+    await expect(host.locator('.is-master .round-points')).toBeHidden()
+    const rows = await host.locator('.board-cards').evaluateAll(boards => boards.map(b => b.getBoundingClientRect().top))
+    expect(rows[0]).toBeCloseTo(rows[1])
+    const revealed = frames.get(host)!.map(frame => JSON.parse(frame).state)
+      .find(s => s?.turn === turn && s.revealed?.length === 7)
+    expect(Object.keys(revealed.revealed[0].explanations)).toEqual([turn === 1 ? 'en' : 'it'])
+    await host.locator('#recap-controls button').click()
+    await expect(host.locator('main .ranking-list li')).toHaveCount(1)
+    await expect(host.locator('main .ranking-list')).toContainText('Ada')
+    await host.locator('main .primary').click()
+  }
+  await host.locator('#ai-remove').click()
+  await expect(option).toHaveCount(0)
+  await host.close()
 })

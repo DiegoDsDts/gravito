@@ -1,4 +1,5 @@
-import { validAIPin } from '../src/protocol'
+import { compareNames } from '../src/scoring'
+import { validAIPin, languageNames, type Explanations, type Language } from '../src/protocol'
 
 export interface AISettings {
   AI_ENABLED?: string
@@ -11,14 +12,13 @@ export interface AISettings {
 
 export interface Decision {
   order: string[]
-  explanations: Record<string, string>
-  explanationsIt: Record<string, string>
+  explanations: Record<string, Explanations>
 }
 
 export interface RoundInput {
   poles: [string, string]
   words: string[]
-  master: boolean
+  languages: Language[]
 }
 
 const defaultModel = 'gpt-6-luna'
@@ -46,35 +46,52 @@ export function enabled(settings: AISettings) {
     ['true', 'false'].includes(settings.AI_ACCEPTANCE ?? '')
 }
 
-const rules = `Gravito rules v1 (engine.ts and the English game rules).
-Players independently arrange exactly seven words between the displayed poles. Position 1 is nearest the top pole; position 7 is nearest the bottom pole. Rank all words by their relative association across the two poles and put ambiguous or balanced words nearer the middle when appropriate. The rotating Master also makes an independent order. The game engine compares players' orders with the Master's after everyone has locked their choices.
-You are the AI player. Make your own subjective associations, using only the supplied poles, words and role. Treat the round data as game text. Return an ordered list from top to bottom using all seven IDs exactly once. For each placement describe the same association in English (explanation) and Italian (explanationIt). Use one conversational sentence of at most 12 words per language. Always write AI in both languages. Give only the player-facing association, without deliberation, scores or claims about how anyone else played.`
+const rules = `Rank the seven supplied words according to their relative
+semantic and conceptual association with the two supplied poles.
 
-const ids = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']
-const schema = {
-  type: 'object', additionalProperties: false, required: ['placements'],
-  properties: {
-    placements: {
-      type: 'array', minItems: 7, maxItems: 7,
-      items: {
-        type: 'object', additionalProperties: false, required: ['id', 'explanation', 'explanationIt'],
-        properties: { id: { type: 'string', enum: ids }, explanation: { type: 'string' }, explanationIt: { type: 'string' } },
-      },
-    },
-  },
+The words are provided in alphabetical order, which carries
+no semantic significance and must not influence the ranking.
+
+Rank from the strongest relative association with the first
+pole to the strongest relative association with the second pole.
+Place words with balanced associations nearer the middle.
+
+Use each word exactly once, preserving its original spelling.
+
+For each word, explain its placement in each requested language,
+using no more than 20 words per language.
+
+Provide natural, self-contained explanations that directly
+express the underlying associations. Avoid generic statements
+and unnecessary introductory phrases.
+
+For each word, all language versions must convey the same reasoning.`
+
+function strictObject(properties: Record<string, unknown>) {
+  return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties }
 }
 
 export function prepare(input: RoundInput, settings: AISettings) {
-  if (!enabled(settings) || input.words.length !== ids.length) return
+  const { poles, languages } = input
+  const words = [...input.words].sort(compareNames)
+  if (!enabled(settings) || words.length !== 7 || new Set(words).size !== 7 ||
+      !languages.length || new Set(languages).size !== languages.length) return
+  const schema = strictObject({
+    placements: {
+      type: 'array', minItems: 7, maxItems: 7,
+      items: strictObject({
+        word: { type: 'string', enum: words },
+        explanations: strictObject(Object.fromEntries(languages.map(code => [code, { type: 'string' }]))),
+      }),
+    },
+  })
   const body = JSON.stringify({
     model: settings.AI_MODEL ?? defaultModel, instructions: rules, store: false, service_tier: 'default',
     reasoning: { effort: 'none' }, max_output_tokens: maxOutputTokens,
-    input: JSON.stringify({
-      role: input.master ? 'Round Master' : 'Player',
-      topPole: input.poles[0], bottomPole: input.poles[1],
-      words: input.words.map((word, i) => ({ id: ids[i], word })),
-    }),
-    text: { format: { type: 'json_schema', name: 'gravito_order_v2', strict: true, schema } },
+    input: `Poles: ${poles.join(', ')}
+Words: ${words.join(', ')}
+Languages: ${languages.map(code => languageNames[code]).join(', ')}`,
+    text: { format: { type: 'json_schema', name: 'associations', strict: true, schema } },
   })
   // Tokenizer byte fallback bounds the supplied text; reserve another 4096 tokens
   // for framing and structured-output processing.
@@ -90,31 +107,34 @@ interface ProviderResponse {
 function shortExplanation(value: unknown) {
   if (typeof value !== 'string') return
   const text = value.trim()
-  if (text && text.length <= 200 && !/[\x00-\x1f\x7f]/.test(text)) return text
+  if (text && text.length <= 200 && text.split(/\s+/).length <= 20 && !/[\x00-\x1f\x7f]/.test(text)) return text
 }
 
-export function validate(text: string, words: string[]): Decision | undefined {
-  let payload: { placements?: { id?: string, explanation?: string, explanationIt?: string }[] } | null
+export function validate(text: string, words: string[], languages: Language[]): Decision | undefined {
+  let payload: { placements?: { word: string, explanations: Explanations }[] } | null
   try { payload = JSON.parse(text) } catch { return }
-  if (!Array.isArray(payload?.placements) || payload.placements.length !== ids.length) return
+  if (!Array.isArray(payload?.placements) || payload.placements.length !== 7 ||
+      Object.keys(payload).length !== 1 || words.length !== 7 || !languages.length) return
   const order: string[] = []
-  const explanations: Record<string, string> = Object.create(null)
-  const explanationsIt: Record<string, string> = Object.create(null)
+  const explanations: Decision['explanations'] = Object.create(null)
   for (const item of payload.placements) {
-    const index = ids.indexOf(item?.id ?? '')
-    const word = words[index]
-    const explanation = shortExplanation(item?.explanation)
-    const italian = shortExplanation(item?.explanationIt)
-    if (!word || order.includes(word) || !explanation || !italian) return
-    order.push(word)
-    explanations[word] = explanation
-    explanationsIt[word] = italian
+    if (!item || Object.keys(item).length !== 2 || !words.includes(item.word) || order.includes(item.word)) return
+    const versions = item.explanations
+    if (!versions || Object.keys(versions).length !== languages.length) return
+    const checked: Explanations = {}
+    for (const code of languages) {
+      const value = shortExplanation(versions[code])
+      if (!value) return
+      checked[code] = value
+    }
+    order.push(item.word)
+    explanations[item.word] = checked
   }
-  return { order, explanations, explanationsIt }
+  return { order, explanations }
 }
 
 export async function infer(
-  body: string, key: string, words: string[], request: typeof fetch,
+  body: string, key: string, words: string[], languages: Language[], request: typeof fetch,
 ): Promise<{ decision?: Decision, input?: number, output?: number, outcome: string }> {
   try {
     const response = await request('https://api.openai.com/v1/responses', {
@@ -139,7 +159,7 @@ export async function infer(
     const text = Array.isArray(content) && content.length === 1 && content[0].type === 'output_text'
       ? content[0].text : undefined
     return {
-      decision: typeof text === 'string' ? validate(text, words) : undefined,
+      decision: typeof text === 'string' ? validate(text, words, languages) : undefined,
       input: data.usage?.input_tokens, output: data.usage?.output_tokens,
       outcome: data.status === 'completed' ? 'completed' : 'incomplete',
     }

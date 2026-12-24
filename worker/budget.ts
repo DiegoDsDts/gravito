@@ -3,7 +3,6 @@ import { enabled, measuredCost, pricing, type AISettings } from './ai'
 
 const dailyLimit = 2_000_000_000
 const acceptanceLimit = 5_000_000_000
-const maxDailyCalls = 60
 const maxAcceptanceCalls = 3
 
 type Day = {
@@ -47,7 +46,7 @@ export class AIBudget extends DurableObject<AISettings> {
     const acceptance = this.env.AI_ACCEPTANCE === 'true'
     return this.ctx.storage.transactionSync(() => {
       const current = this.totals(day)
-      if (current.calls >= maxDailyCalls || current.amount + reservation > dailyLimit) return
+      if (current.amount + reservation > dailyLimit) return
       if (acceptance) {
         const usage = this.totals('acceptance')
         if (usage.calls >= maxAcceptanceCalls || usage.amount + reservation > acceptanceLimit) return
@@ -69,6 +68,14 @@ export class AIBudget extends DurableObject<AISettings> {
   settle(receipt: Receipt, input: number | undefined, output: number | undefined) {
     const cost = measuredCost(receipt.rates, input, output)
     if (cost === undefined) return
+    this.applyCost(receipt, cost, input!, output!)
+  }
+
+  cancel(receipt: Receipt) {
+    this.applyCost(receipt, 0, 0, 0)
+  }
+
+  private applyCost(receipt: Receipt, cost: number, input: number, output: number) {
     this.ctx.storage.transactionSync(() => {
       const update = this.sql.exec(
         'UPDATE reservations SET settled = 1 WHERE id = ? AND day = ? AND acceptance = ? AND settled = 0',
@@ -76,7 +83,7 @@ export class AIBudget extends DurableObject<AISettings> {
       if (!update.rowsWritten) return
       for (const bucket of receipt.acceptance ? [receipt.day, 'acceptance'] : [receipt.day]) {
         this.sql.exec('UPDATE ledger SET amount = amount - ?, input = input + ?, output = output + ? WHERE day = ?',
-          receipt.rates.reservation - cost, input!, output!, bucket)
+          receipt.rates.reservation - cost, input, output, bucket)
       }
     })
   }

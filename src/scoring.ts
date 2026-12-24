@@ -13,7 +13,7 @@ export function distance(order: string[], reference: string[]) {
 
 export function rankingFor(state: State) {
   const completedTurns = state.phase === 'results' ? state.turn : Math.max(0, state.turn - 1)
-  return state.players.map(player => ({
+  return state.players.filter(p => !state.permanentAI || !p.ai).map(player => ({
     name: player.name,
     points: pointsFromDistance(player.total, completedTurns)
   })).sort((a, b) => b.points - a.points || compareNames(a.name, b.name))

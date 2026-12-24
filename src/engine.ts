@@ -18,7 +18,7 @@ function player(name: string): Player {
 }
 
 function lobby(players: Player[], rounds: number, randomPoles = false): State {
-  return { players, rounds, randomPoles, turn: 0, phase: 'lobby', master: '', roundId: '',
+  return { players, rounds, randomPoles, permanentAI: false, turn: 0, phase: 'lobby', master: '', roundId: '',
     poles: ['', ''], words: [], results: [] }
 }
 
@@ -52,14 +52,18 @@ export class Game {
   }
 
   remove(id: string) {
-    if (this.state.phase === 'lobby' && id !== this.state.players[0].id)
+    if (this.state.phase === 'lobby' && id !== this.state.players[0].id) {
+      if (this.state.players.some(p => p.id === id && p.ai)) this.state.permanentAI = false
       this.state.players = this.state.players.filter(p => p.id !== id)
+    }
   }
 
   reset() {
     this.orders.clear()
+    const permanentAI = this.state.permanentAI
     this.state = lobby(this.state.players.filter(p => p.online).map(p =>
       ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.randomPoles)
+    this.state.permanentAI = !!permanentAI && this.state.players.some(p => p.ai)
   }
 
   next() {
@@ -72,8 +76,9 @@ export class Game {
     words.sort(compareNames)
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
+    const master = s.permanentAI ? s.players.find(p => p.ai)! : s.players[s.turn % s.players.length]
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
-      master: s.players[s.turn % s.players.length].id, poles, words, revealed: [], results: [], summaryShown: false }
+      master: master.id, poles, words, revealed: [], results: [], summaryShown: false }
   }
 
   private drawPoles(): [string, string] {
@@ -124,7 +129,7 @@ export class Game {
       return { id, order, distance: distance(order, reference) }
     })
     const master = results.find(r => r.id === s.master)!
-    master.distance = results.reduce((best, result) =>
+    if (!s.permanentAI) master.distance = results.reduce((best, result) =>
       result === master ? best : Math.min(best, result.distance), Infinity)
     s.players.forEach((p, i) => p.total += results[i].distance)
     s.results = results

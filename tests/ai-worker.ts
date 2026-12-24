@@ -26,7 +26,7 @@ export class AIBudget extends Budget {
     this.ctx.storage.sql.exec("UPDATE ledger SET calls = 1, amount = 1999999999 WHERE day = date('now')")
   }
 
-  nearlyExhausted() {
+  seedCallCount() {
     this.ctx.storage.sql.exec("UPDATE ledger SET calls = 59 WHERE day = date('now')")
   }
 }
@@ -41,17 +41,18 @@ export class GameRoom extends Room {
     const budget = this.env.AI_BUDGET.getByName('deployment') as unknown as DurableObjectStub<AIBudget>
     const mode = await budget.markCall()
     const body = JSON.parse(String(init?.body))
-    const { topPole, bottomPole, role, words } = JSON.parse(body.input)
+    const words: string[] = body.input.split('\n')[1].slice(7).split(', ')
+    const languages: string[] = body.text.format.schema.properties.placements.items.properties.explanations.required
     if (url !== 'https://api.openai.com/v1/responses' || body.store !== false ||
       init?.redirect !== 'manual' || init?.signal === undefined ||
-      JSON.stringify(Object.keys(JSON.parse(body.input)).sort()) !== '["bottomPole","role","topPole","words"]' ||
-      !topPole || !bottomPole || !['Player', 'Round Master'].includes(role) || words.length !== 7)
+      !/^Poles: .+, .+\nWords: .+\nLanguages: .+$/.test(body.input) || words.length !== 7)
       return new Response(null, { status: 400 })
     await new Promise(resolve => setTimeout(resolve, mode === 'slow' ? 3500 : 300))
     if (mode === 'outage') return new Response(null, { status: 503 })
-    const placements = words.map(({ id }: { id: string }) => ({
-      id: mode === 'invalid' ? 'w1' : id, explanation: 'Sample association ' + id,
-      explanationIt: 'Associazione di prova ' + id,
+    const placements = words.map(word => ({
+      word: mode === 'invalid' ? words[0] : word,
+      explanations: Object.fromEntries(languages.map(code =>
+        [code, (code === 'it' ? 'Associazione di prova ' : 'Sample association ') + word])),
     })).reverse()
     return Response.json({
       status: 'completed', usage: { input_tokens: 300, output_tokens: 120 },
@@ -69,7 +70,7 @@ export default {
     const budget = env.AI_BUDGET.getByName('deployment') as unknown as DurableObjectStub<AIBudget>
     if (path === '/api/test/control') await budget.setMode(await request.text())
     if (path === '/api/test/money') await budget.exhaustMoney()
-    if (path === '/api/test/exhaust') await budget.nearlyExhausted()
+    if (path === '/api/test/exhaust') await budget.seedCallCount()
     return Response.json(await budget.counters())
   },
 }

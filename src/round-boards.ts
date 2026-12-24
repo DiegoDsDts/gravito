@@ -3,7 +3,7 @@ import { t } from './i18n'
 import { escape } from './markup'
 import { nextReveals } from './reveal-order'
 import { pointsFromDistance } from './scoring'
-import type { State } from './protocol'
+import type { State, RevealedWord } from './protocol'
 import { colorForGap } from './card-colors'
 
 function boardMarkup(name: string, master: boolean) {
@@ -29,7 +29,8 @@ export class RoundBoards {
   private readonly buttons: HTMLButtonElement[]
   private step = 0
 
-  constructor(readonly root: HTMLElement, state: State, onReveal: (position: number, step: number) => void) {
+  constructor(readonly root: HTMLElement, state: State, onReveal: (position: number, step: number) => void,
+    private onExplain: (item: RevealedWord) => void) {
     this.roundId = state.roundId
     const players = [state.players.find(p => p.id === state.master)!, ...state.players.filter(p => p.id !== state.master)]
     root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master)).join('')
@@ -44,16 +45,23 @@ export class RoundBoards {
     })
   }
 
+  private select(item: RevealedWord) {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('.explain-card'))
+      button.setAttribute('aria-pressed', String(button.dataset.word === item.word))
+    this.onExplain(item)
+  }
+
   update(state: State, canReveal: boolean) {
     const reference = state.results.find(r => r.id === state.master)
     // A round completed before this release has full results but no reveal history.
-    const revealed = state.revealed ?? reference?.order.map(word => ({
+    const revealed: RevealedWord[] = state.revealed ?? reference?.order.map(word => ({
       word, positions: Object.fromEntries(state.results.map(r => [r.id, r.order.indexOf(word)]))
     })) ?? []
     const active = canReveal ? nextReveals(state) : []
     const previousFocus = this.buttons.findIndex(button => button === document.activeElement)
 
-    for (const { word, positions } of revealed.slice(this.step)) {
+    for (const item of revealed.slice(this.step)) {
+      const { word, positions } = item
       const label = escape(cardLabel(word))
       const masterPosition = positions[state.master]
       const bestGap = Math.min(...state.players.filter(p => p.id !== state.master)
@@ -70,9 +78,23 @@ export class RoundBoards {
         card.querySelector('.card-back')!.setAttribute('aria-hidden', 'true')
         card.classList.toggle('exact', (master ? bestGap : gap) === 0)
         card.classList.add('is-revealed')
+        if (item.explanations) {
+          const button = document.createElement('button')
+          button.className = 'explain-card'
+          button.dataset.word = word
+          button.setAttribute('aria-label', t('GravitAI explanations') + ' · ' + cardLabel(word))
+          button.setAttribute('aria-controls', 'ai-explanation')
+          button.onclick = () => {
+            this.select(item)
+            document.getElementById('ai-explanation')?.scrollIntoView({ block: 'nearest' })
+          }
+          card.append(button)
+        }
       }
     }
 
+    const last = revealed.at(-1)
+    if (last?.explanations && revealed.length > this.step) this.select(last)
     this.step = revealed.length
     this.buttons.forEach((button, i) => { button.hidden = !active.includes(i) })
     if (previousFocus >= 0 && !active.includes(previousFocus)) {
@@ -81,6 +103,7 @@ export class RoundBoards {
       focus?.focus({ preventScroll: true })
     }
     for (const result of state.results) {
+      if (state.permanentAI && result.id === state.master) continue
       const score = this.columns.get(result.id)!.score
       score.querySelector('strong')!.textContent = String(pointsFromDistance(result.distance))
       score.hidden = false

@@ -1,4 +1,11 @@
+import { validLanguage, type Language } from './protocol'
+
 const italian = {
+  'GravitAI is always the Master': 'GravitAI è sempre il Master',
+  'Only human players score points': 'Solo i giocatori umani ottengono punti',
+  'GravitAI explanations': 'Spiegazioni di GravitAI',
+  'Select a revealed card to read its explanation.': 'Tocca una carta scoperta per rileggere la spiegazione.',
+  'New language from next round': 'Nuova lingua dal prossimo turno',
   'Sounds': 'Suoni',
   'Settings': 'Impostazioni',
   'Night mode': 'Modalità notte',
@@ -120,13 +127,14 @@ const italian = {
   'position': 'posizione',
 }
 
-export type Language = 'en' | 'it'
+export type { Language }
 const storageKey = 'gravito:language'
 
 function initialLanguage(): Language {
   const saved = localStorage.getItem(storageKey)
-  if (saved === 'en' || saved === 'it') return saved
-  return navigator.language.split('-')[0] === 'it' ? 'it' : 'en'
+  if (validLanguage(saved)) return saved
+  const preferred = navigator.language.split('-')[0]
+  return validLanguage(preferred) ? preferred : 'en'
 }
 
 export let language = initialLanguage()

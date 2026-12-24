@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Game, samePlayerName, type GameSnapshot } from '../src/engine'
-import { isRequest, validName, type Reply } from '../src/protocol'
+import { isRequest, validLanguage, type Language, validName, type Reply } from '../src/protocol'
 import { deck } from './deck'
 import { enabled, infer, measuredCost, prepare, timeoutMs, type AISettings, type Decision } from './ai'
 import { AIBudget } from './budget'
@@ -32,6 +32,7 @@ interface SavedGame {
 
 interface Session {
   id: string
+  language: Language
   connected: number
   windowStart: number
   messages: number
@@ -82,6 +83,15 @@ export class GameRoom extends DurableObject<Env> {
       this.identities = new Map(room.identities)
       this.expires = room.expires
       this.ai = room.ai
+      // Convert decisions saved before per-language maps, including partial reveals.
+      const decision = this.ai?.decision
+      if (decision && typeof decision.explanations[decision.order[0]] === 'string') {
+        const old = decision as unknown as { explanations: Record<string, string>, explanationsIt?: Record<string, string> }
+        this.ai!.decision = { order: decision.order, explanations: Object.fromEntries(decision.order.map(word =>
+          [word, { en: old.explanations[word], it: old.explanationsIt?.[word] }])) }
+        this.game.state.revealed = this.game.state.revealed?.map(({ word, positions }) =>
+          ({ word, positions, explanations: this.ai!.decision!.explanations[word] }))
+      }
       if (this.ai?.status === 'failed' && ![aiFailure, aiUnavailable].includes(this.ai.message ?? ''))
         this.ai.message = aiFailure
       this.syncPresence()
@@ -140,7 +150,8 @@ export class GameRoom extends DurableObject<Env> {
         previous.close(4001, 'Session replaced')
       }
       this.ctx.acceptWebSocket(pair[1], [id!])
-      pair[1].serializeAttachment({ id, connected: Date.now(), windowStart: Date.now(), messages: 0 })
+      const language = url.searchParams.get('language')
+      pair[1].serializeAttachment({ id, language: validLanguage(language) ? language : 'en', connected: Date.now(), windowStart: Date.now(), messages: 0 })
       this.publish()
       return response
     })
@@ -169,6 +180,10 @@ export class GameRoom extends DurableObject<Env> {
     this.syncPresence()
     const state = game.state
     if (!state.players.some(p => p.id === id && p.online)) return
+    if (message.type === 'language') {
+      socket.serializeAttachment({ ...session, language: message.language })
+      return
+    }
     if (message.type === 'leave') {
       if (id === state.players[0].id) return this.ctx.blockConcurrencyWhile(() => this.clearRoom())
       game.remove(id)
@@ -184,8 +199,7 @@ export class GameRoom extends DurableObject<Env> {
       if (!game.reveal(actor, message.roundId, message.position, message.step)) return
       const last = state.revealed?.at(-1)
       if (last && this.ai?.round === state.roundId && this.ai.decision) {
-        last.aiExplanation = this.ai.decision.explanations[last.word]
-        last.aiExplanationIt = this.ai.decision.explanationsIt?.[last.word]
+        last.explanations = this.ai.decision.explanations[last.word]
       }
     } else {
       if (id !== state.players[0].id || message.roundId !== state.roundId)
@@ -212,6 +226,8 @@ export class GameRoom extends DurableObject<Env> {
           break
         case 'configure':
           if (state.phase !== 'lobby') return
+          if (message.permanentAI && !bot) return
+          if (message.permanentAI !== undefined) state.permanentAI = message.permanentAI
           state.rounds = message.rounds
           state.randomPoles = message.randomPoles
           break
@@ -269,8 +285,6 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     const state = this.game.state
-    const body = prepare({ poles: state.poles, words: state.words, master: state.master === op.player }, this.env)
-    if (!body) return this.failAI(op, aiUnavailable)
     op.status = 'running'
     op.deadline = Date.now() + timeoutMs + 8_000
     // Commit the watchdog and the running marker before spending. A restarted
@@ -287,9 +301,16 @@ export class GameRoom extends DurableObject<Env> {
       return this.failAI(op, aiUnavailable)
     }
     if (!receipt) return this.failAI(op, aiUnavailable)
-    if (!this.currentAI(op)) return
+    if (!this.currentAI(op)) return this.budget.cancel(receipt)
 
-    const { decision, input, output, outcome } = await infer(body, this.env.OPENAI_API_SECRET!, state.words, this.providerFetch)
+    const languages = this.syncPresence()
+    const body = prepare({ poles: state.poles, words: state.words, languages }, this.env)
+    if (!body) {
+      // No request was sent. Release the reservation even if everyone disconnected.
+      await this.budget.cancel(receipt)
+      return this.failAI(op, aiUnavailable)
+    }
+    const { decision, input, output, outcome } = await infer(body, this.env.OPENAI_API_SECRET!, state.words, languages, this.providerFetch)
     // Settle even if the host abandoned this round. A lost settlement keeps
     // the original reservation in the deployment ledger.
     try {
@@ -354,17 +375,21 @@ export class GameRoom extends DurableObject<Env> {
 
   private syncPresence() {
     const online = new Set<string>()
+    const languages = new Set<Language>()
     for (const socket of this.ctx.getWebSockets()) {
       const member = socket.deserializeAttachment() as Session | null
       if (!member || socket.readyState !== WebSocket.OPEN) continue
       const seen = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? member.connected
-      if (Date.now() - seen <= 120_000) online.add(member.id)
-      else {
+      if (Date.now() - seen <= 120_000) {
+        online.add(member.id)
+        languages.add(member.language ?? 'en')
+      } else {
         socket.serializeAttachment(null)
         socket.close(4000, 'Connection timed out')
       }
     }
     for (const player of this.game!.state.players) player.online = !!player.ai || online.has(player.id)
+    return [...languages].sort()
   }
 
   private publish() {

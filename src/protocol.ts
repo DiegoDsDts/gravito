@@ -1,3 +1,10 @@
+export const languageNames = { en: 'English', it: 'Italian' }
+export type Language = keyof typeof languageNames
+export type Explanations = Partial<Record<Language, string>>
+export function validLanguage(code: unknown): code is Language {
+  return typeof code === 'string' && Object.hasOwn(languageNames, code)
+}
+
 export interface Player {
   id: string
   name: string
@@ -17,8 +24,7 @@ export interface Result {
 export interface RevealedWord {
   word: string
   positions: Record<string, number>
-  aiExplanation?: string
-  aiExplanationIt?: string
+  explanations?: Explanations
 }
 
 export interface State {
@@ -26,6 +32,7 @@ export interface State {
   aiAvailable?: boolean
   aiStatus?: { state: 'pending' | 'failed', canRetry: boolean, message: string }
   rounds: number
+  permanentAI?: boolean
   randomPoles?: boolean
   turn: number
   phase: 'lobby' | 'sorting' | 'revealing' | 'results'
@@ -41,10 +48,11 @@ export interface State {
 export type Request =
   | { type: 'submit', roundId: string, order: string[] }
   | { type: 'reveal', roundId: string, position: number, step: number }
+  | { type: 'language', language: Language }
   | { type: 'leave' }
   | { type: 'ai-add', roundId: string, pin: string }
   | { type: 'ai-remove' | 'ai-retry' | 'ai-abandon', roundId: string }
-  | { type: 'configure', roundId: string, rounds: number, randomPoles: boolean }
+  | { type: 'configure', roundId: string, rounds: number, randomPoles: boolean, permanentAI?: boolean }
   | { type: 'next' | 'reset' | 'summary', roundId: string }
   | { type: 'remove', roundId: string, id: string }
 
@@ -71,11 +79,13 @@ export function isRequest(data: unknown): data is Request {
       Number.isInteger(msg.position) && msg.position >= 0 && msg.position < 7 &&
       Number.isInteger(msg.step) && msg.step >= 0 && msg.step < 7
     case 'configure': return typeof msg.roundId === 'string' && Number.isInteger(msg.rounds) &&
-      msg.rounds >= 1 && msg.rounds <= 30 && typeof msg.randomPoles === 'boolean'
+      msg.rounds >= 1 && msg.rounds <= 30 && typeof msg.randomPoles === 'boolean' &&
+      (msg.permanentAI === undefined || typeof msg.permanentAI === 'boolean')
     case 'next': case 'reset': case 'summary': return typeof msg.roundId === 'string'
     case 'remove': return typeof msg.roundId === 'string' && typeof msg.id === 'string'
     case 'ai-add': return typeof msg.roundId === 'string' && validAIPin(msg.pin)
     case 'ai-remove': case 'ai-retry': case 'ai-abandon': return typeof msg.roundId === 'string'
+    case 'language': return validLanguage(msg.language)
     case 'leave': return true
     default: return false
   }

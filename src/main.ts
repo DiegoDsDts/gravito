@@ -14,7 +14,7 @@ import { rankingMarkup } from './ranking'
 import { colorForGap } from './card-colors'
 import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
-import { validAIPin, validName, type State, type Player } from './protocol'
+import { validAIPin, validName, validLanguage, type RevealedWord, type State, type Player } from './protocol'
 
 atmosphere()
 const offlinePractice = $('#offline-practice')
@@ -255,6 +255,10 @@ function lobby(s: State, me: string) {
       <span><span id="pole-option-label">${t('Random poles')}</span> <small id="pole-mode">${poleMode}</small></span>
       <input type="checkbox" id="random-poles" role="switch" aria-labelledby="pole-option-label" aria-describedby="pole-mode" ${s.randomPoles ? 'checked' : ''}>
     </label>` : `<p class="muted">${poleMode}</p>`}
+    ${bot && host ? `<label class="row pole-option">
+      <span>${t('GravitAI is always the Master')}<small>${t('Only human players score points')}</small></span>
+      <input type="checkbox" id="permanent-ai" role="switch" ${s.permanentAI ? 'checked' : ''}>
+    </label>` : bot && s.permanentAI ? `<p class="muted">${t('GravitAI is always the Master')}</p>` : ''}
     ${host && s.aiAvailable && !bot && s.players.length < 20 ? `<button type="button" class="outline" id="ai-add">${t('Add AI')}</button>` : ''}
     ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? t('Start practice') : t('Start game')}</button>` : ''}
     <p class="muted">${hint}</p>
@@ -263,7 +267,9 @@ function lobby(s: State, me: string) {
   if (host) {
     const rounds = $<HTMLSelectElement>('#round-count')
     const randomPoles = $<HTMLInputElement>('#random-poles')
-    const configure = () => room?.configure(+rounds.value, randomPoles.checked)
+    const permanent = main.querySelector<HTMLInputElement>('#permanent-ai')
+    const configure = () => room?.configure(+rounds.value, randomPoles.checked, !!permanent?.checked)
+    if (permanent) permanent.onchange = configure
     rounds.onchange = randomPoles.onchange = configure
     $('main .primary').onclick = () => room?.next()
     const add = main.querySelector<HTMLButtonElement>('#ai-add')
@@ -347,6 +353,15 @@ function sorting(s: State, self: Player, master: Player) {
 
 let roundBoards: RoundBoards | undefined
 
+function associationMarkup(item: RevealedWord) {
+  const versions = item.explanations
+  if (!versions) return ''
+  const code = versions[language] ? language : Object.keys(versions).find(validLanguage)
+  if (!code || !versions[code]) return ''
+  return `<p lang="${code}">${escape(versions[code])}</p>${code === language ? '' :
+    `<small>${t('New language from next round')}</small>`}`
+}
+
 function roundReview(s: State, me: string) {
   if (roundBoards?.roundId !== s.roundId || !roundBoards.root.isConnected) {
     show(`<section class="results">
@@ -355,21 +370,22 @@ function roundReview(s: State, me: string) {
       <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
       <div class="reveal-boards" tabindex="0" role="region" aria-label="${t('Round boards')}"></div>
       <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
-      <div id="ai-explanation" aria-live="polite" hidden></div>
+      <aside id="ai-explanation" aria-live="polite" hidden>
+        <strong>✦ GravitAI</strong><div></div>
+        <small>${t('Select a revealed card to read its explanation.')}</small>
+      </aside>
       <div id="recap-controls"></div>
       <div id="interrupt"></div>
     </section>`)
     roundBoards = new RoundBoards($('.reveal-boards'), s, (position, step) =>
-      room?.reveal(s.roundId, position, step))
+      room?.reveal(s.roundId, position, step), item => {
+      const panel = $('#ai-explanation')
+      panel.hidden = false
+      $('#ai-explanation div').innerHTML = associationMarkup(item)
+    })
   }
   const aiMaster = s.players.some(p => p.id === s.master && p.ai)
   roundBoards.update(s, me === s.master || (aiMaster && !!room?.hosting))
-  const last = s.revealed?.at(-1)
-  const explanation = $('#ai-explanation')
-  const association = language === 'it' ? last?.aiExplanationIt ?? last?.aiExplanation : last?.aiExplanation
-  const text = last && association ? `GravitAI · ${cardLabel(last.word)}: ${association}` : ''
-  explanation.hidden = !text
-  if (explanation.textContent !== text) explanation.textContent = text
   if (s.phase !== 'results') return
 
   $('#review-title').textContent = t('Round results')
@@ -408,6 +424,11 @@ function roundSummary(s: State) {
     ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
     <div class="row"><b>${end ? t('Final standings') : t('Standings')}</b><small>${t('Total points')}</small></div>
     ${rankingMarkup(ranking)}
+    ${s.revealed?.some(item => item.explanations) ? `<details class="ai-history">
+      <summary>✦ ${t('GravitAI explanations')}</summary>
+      ${s.revealed.filter(item => item.explanations).map(item =>
+        `<details><summary>${escape(cardLabel(item.word))}</summary>${associationMarkup(item)}</details>`).join('')}
+    </details>` : ''}
     ${room!.hosting ? `<button class="primary" ${!end && (s.players.some(p => !p.online) || aiDisabled) ? 'disabled' : ''}>${end ? t('Back to room') : t('Next round')}</button>`
       : `<p class="muted">${t('Waiting for the host…')}</p>`}
     <div id="interrupt"></div>
@@ -483,7 +504,7 @@ function render(state: State, me: string) {
   if (state.phase === 'lobby') {
     const focused = document.activeElement?.id
     lobby(state, me)
-    if (focused === 'round-count' || focused === 'random-poles')
+    if (focused === 'round-count' || focused === 'random-poles' || focused === 'permanent-ai')
       document.getElementById(focused)?.focus({ preventScroll: true })
     return
   }
@@ -587,7 +608,9 @@ window.onpageshow = event => {
   if (event.persisted && room) location.reload()
 }
 languagePicker.onchange = () => {
-  setLanguage(languagePicker.value === 'it' ? 'it' : 'en')
+  if (!validLanguage(languagePicker.value)) return
+  setLanguage(languagePicker.value)
+  room?.updateLanguage()
   localizePage()
   updateTheme()
   message(notice)

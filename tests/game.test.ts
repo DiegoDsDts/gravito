@@ -181,3 +181,27 @@ test('A saved round keeps its original cards and private orders through a deck c
   assert.deepEqual(restored.state.revealed, [{ word: 'a', positions: { [master]: 0, [guest.id]: 6 } }])
   assert.deepEqual(restored.state.results, [])
 })
+
+test('Permanent AI provides the reference across rounds and stays out of standings', () => {
+  const game = new Game('Ada', deck)
+  const guest = game.join('Bruno')
+  const bot = game.join('GravitAI')
+  bot.ai = true
+  assert.equal(game.state.permanentAI, false)
+  game.state.permanentAI = true
+  for (let turn = 1; turn <= 2; turn++) {
+    game.next()
+    const { master, players, roundId } = game.state
+    assert.equal(master, bot.id)
+    for (const p of players)
+      assert.ok(game.submit(p.id, roundId, p === guest ? [...words].reverse() : words))
+    for (const [step, position] of [0, 6, 1, 5, 2, 4, 3].entries())
+      assert.ok(game.reveal(master, roundId, position, step))
+    assert.deepEqual(rankingFor(game.state), [{ name: 'Ada', points: 24 * turn }, { name: 'Bruno', points: 0 }])
+  }
+  game.reset()
+  game.remove(bot.id)
+  assert.equal(game.state.permanentAI, false)
+  assert.ok(!isRequest({ type: 'configure', roundId: '', rounds: 2, randomPoles: false, permanentAI: 'yes' }))
+  assert.ok(!isRequest({ type: 'language', language: 'invented' }))
+})
