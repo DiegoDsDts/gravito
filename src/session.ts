@@ -27,7 +27,7 @@ export function forgetRoom() {
 
 export function restoreOrder(roundId: string, words: string[]) {
   const draft = read<{ roundId: string, order: string[] }>(draftKey)
-  if (draft?.roundId === roundId && draft.order.length === words.length &&
+  if (draft?.roundId === roundId && Array.isArray(draft.order) && draft.order.length === words.length &&
       words.every(word => draft.order.includes(word))) return draft.order
   return [...words]
 }

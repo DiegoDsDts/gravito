@@ -1,6 +1,8 @@
 import { saveRoom, type SavedRoom } from './session'
 import type { Reply, Request, State } from './protocol'
 
+const reconnecting = 'Connection lost. Reconnecting…'
+
 interface Events {
   update: (state: State, me: string) => void
   notice: (message: string) => void
@@ -47,7 +49,7 @@ export class Room {
       if (this.socket !== socket) return
       if (event.code === 4001) {
         this.disconnect()
-        this.events.failed('Sessione aperta in un’altra scheda.')
+        this.events.failed('Session opened in another tab.')
       } else this.lost()
     }
     socket.onmessage = event => {
@@ -66,6 +68,7 @@ export class Room {
       }
 
       if (this.heartbeat === undefined) {
+        saveRoom({ name: this.name, code: this.code, token: this.token })
         clearTimeout(this.retry)
         this.heartbeat = window.setInterval(() => {
           if (Date.now() - this.lastSeen > 45000) this.lost()
@@ -76,7 +79,6 @@ export class Room {
       this.mode = 'resume'
       this.state = msg.state
       this.hosting = msg.state.players[0].id === msg.me
-      saveRoom({ name: this.name, code: this.code, token: this.token })
       this.events.notice('')
       this.events.update(msg.state, msg.me)
     }
@@ -86,9 +88,9 @@ export class Room {
     this.disconnect()
     if (this.attempts < 5) {
       this.active = true
-      this.events.notice('Connessione interrotta. Riconnessione in corso…')
+      this.events.notice(reconnecting)
       if (navigator.onLine) this.retry = window.setTimeout(() => this.open(), 2000)
-    } else this.events.failed('Connessione non riuscita. Verifica la rete e riprova.')
+    } else this.events.failed('Connection failed. Check your network and try again.')
   }
 
   resumeConnection() {
@@ -99,7 +101,7 @@ export class Room {
   private send(message: Request) {
     if (this.socket?.readyState === WebSocket.OPEN && this.heartbeat !== undefined)
       this.socket.send(JSON.stringify(message))
-    else this.events.notice('Connessione interrotta. Riconnessione in corso…')
+    else this.events.notice(reconnecting)
   }
 
   submit(roundId: string, order: string[]) { this.send({ type: 'submit', roundId, order }) }

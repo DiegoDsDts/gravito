@@ -1,32 +1,38 @@
 # Gravito
 
-Scegli un nome e crea una stanza. Se sei da solo puoi allenarti senza punteggio. Condividi il codice a sei cifre per invitare altri giocatori. L’host può aggiungere **Gravito IA** con il codice di accesso anche per giocare in due con l’IA. L’host scopre le carte quando l’IA è Master. La spiegazione di Gravito IA appare sotto le plance, una parola alla volta. In lobby l’host può attivare **Poli casuali** per estrarre due poli distinti dall’intero mazzo. Con l’interruttore spento si usano le coppie classiche. In entrambe le modalità la posizione dei due poli è casuale.
+Arrange seven words between two poles and try to match the Master’s choices. Play in a browser with up to 20 participants, practice alone without scoring, or add GravitAI if the server has it enabled.
 
-Trascina le sette parole verso il polo a cui le associ di più. Da tastiera, porta il focus su una carta e spostala con ↑ e ↓. Puoi anche prenderla con Spazio, muoverla e rilasciarla con Spazio o annullare con Esc. Quando tutti hanno confermato, il Master scopre le carte nell’ordine 1, 7, 2, 6, 3, 5, 4. La stessa parola si scopre nelle plance di tutti. Tra una rivelazione e l’altra, raccontatevi a voce perché avete scelto quelle posizioni, a partire dal Master.
+## Choose a language
 
-Il numero sulla carta indica lo scarto in posizioni. Il colore va dal verde per una posizione identica al rosso per lo scarto massimo. Per ogni parola, il Master usa il colore dello scarto più piccolo tra gli altri giocatori. Se le plance sono più larghe dello schermo, scorri in orizzontale per vedere gli altri giocatori. La plancia del Master resta visibile.
+Use the **EN / IT** selector in the header at any time. The app starts in Italian for Italian browsers and English otherwise. It remembers your choice on this device. Changing language keeps your room, card order and score. Other players can choose independently.
 
-La Distanza è la somma degli scarti assoluti delle sette posizioni rispetto al Master del turno, da 0 a 24. Il punteggio del turno è 24 meno la Distanza. Con 24 punti gli ordini coincidono. Il Master riceve il punteggio più alto tra quelli degli altri giocatori. Il ruolo passa al giocatore successivo in ordine di ingresso. Vince chi accumula più punti. In due il punteggio è comune.
+## Play a game
 
-La **Classifica** è consultabile dalla barra in alto durante la partita e mostra il totale dei turni conclusi. Dopo le plance, l’host apre il **Riepilogo del turno**, che mostra la classifica aggiornata e confronta gli ordini di tutte le coppie. La coppia più affine ottiene il valore più alto con la formula 24 meno la Distanza tra i suoi due ordini, anche quando il Master non è nella coppia. In caso di parità al primo posto, nessuna coppia viene indicata come più affine. Tocca il riquadro della coppia per confrontare i due ordini senza punteggi. Nel confronto, il colore di una parola dipende dallo scarto tra i due giocatori. Questo confronto non assegna punti in classifica. I nomi della coppia e quelli dei giocatori a pari punti in classifica appaiono in ordine alfabetico.
+1. Enter a name, create a room and share the six-digit code privately. Anyone who knows it can join from their own device while the room is in the lobby.
+2. The host chooses 1–30 rounds. **Classic pairs** draws a preset pair. **Random poles** draws two distinct poles independently from the full deck. Both modes randomize which pole appears at the top.
+3. Everyone, including the Master, arranges the same seven words in secret. Drag each word toward the pole it fits best, then press **Confirm**. With a keyboard, focus a card and use ↑ or ↓. You can also pick it up with Space, move it and press Space again to drop it or Esc to cancel.
+4. Once everyone confirms, the Master reveals positions **1, 7, 2, 6, 3, 5, 4**. Each reveal shows the same word on all boards. Take turns explaining your choices, starting with the Master. Scroll sideways to see more players. The Master’s board stays visible.
+5. The host opens **Round summary** and advances the game. The Master role rotates in joining order.
 
-## Installazione
+The host can add GravitAI with an eight-digit access code, including for a two-player game. Its explanation appears below the boards one word at a time. When the AI is Master, the host reveals its cards.
 
-Apri l’indirizzo HTTPS in Chrome su Android e scegli **Installa app** o **Aggiungi alla schermata Home** dal menu. Su iPhone o iPad usa Safari, **Condividi → Aggiungi alla schermata Home** e, se presente, attiva **Apri come app web**. Avvia Gravito dall’icona. Dopo il primo caricamento online la schermata iniziale e le regole funzionano anche senza connessione.
+### Scoring
 
-## Architettura
+Distance is the sum of the seven absolute position differences from the Master’s list. Each player earns **24 − distance** points, from 0 to 24. A word placed third instead of fifth costs 2 points. The badge shows the loss. Colors run from green for a match to red for a six-place gap.
 
-Un solo Worker, `gravito`, serve la PWA e riceve i WebSocket su `/api/rooms/<codice>` alla stessa origine. Ogni dispositivo apre una connessione verso il server, anche se usa una rete diversa dagli altri. L’host controlla l’avanzamento della partita. Non deve esporre porte né ospitare il server.
+The Master earns the best other player’s **round score**. The Master’s card colors use the smallest gap **for each word**, which can come from different players. The highest total wins. Two players share a score and aim for the highest total together.
 
-Ogni stanza ha un Durable Object `GameRoom` con SQLite, fino a 20 partecipanti e una scadenza dopo 24 ore di inattività. Lo stato persistente comprende sessioni, ordini privati e operazione IA. Il server convalida i comandi e invia solo lo stato pubblico, con le posizioni di ciascuna parola a partire dalla sua rivelazione. Gli ordini completi arrivano solo nei risultati.
+**Standings** shows completed rounds. The summary also compares every pair, including pairs without the Master, using 24 minus the distance between their lists. Tap the unique closest pair to compare both boards by color without scores. Tied pairs receive no highlight. This comparison awards no extra points. Pair names and players tied in the standings appear in alphabetical order.
 
-Il browser conserva il token della sessione e la bozza nella scheda corrente. In caso di interruzione, torna nella stessa scheda. Puoi ricaricarla. Se l’host perde definitivamente la sessione, occorre creare una nuova stanza. Il codice a sei cifre permette l’ingresso nella lobby a chi lo conosce. Condividilo solo con chi gioca.
+### Install and reconnect
 
-Il Worker limita per IP e per sede Cloudflare i tentativi di creazione a 20 al minuto e le altre connessioni a 120 al minuto. Sono limiti approssimativi. Ogni socket accetta fino a 40 comandi in una finestra di 10 secondi. I ping automatici non contano.
+On Android, open the HTTPS address in Chrome and choose **Install app** or **Add to Home screen**. On iPhone or iPad, use Safari’s **Share → Add to Home Screen** and enable **Open as Web App** if available. After the first online load, the home screen and rules work offline. Playing requires a connection.
 
-## Sviluppo e verifiche
+The current tab stores the session token and draft. Return to the same tab, wait for automatic reconnection or press **Reconnect** if prompted. Reloading the tab also works. The room survives a host disconnect. Wait for the host or Master to return for actions that require them. If the host permanently loses the session, create a new room.
 
-Con Node.js 24, dalla radice del progetto, esegui questi comandi.
+## Run locally
+
+Use Node.js 24 from the repository root. Local development requires no Cloudflare or OpenAI account.
 
 ```sh
 npm ci
@@ -34,7 +40,9 @@ npm run build
 npm run dev
 ```
 
-Apri http://127.0.0.1:8787 e ricostruisci la PWA dopo le modifiche. Non servono account Cloudflare o OpenAI per lo sviluppo locale.
+Open http://127.0.0.1:8787. Rebuild after client changes. Vite produces the app in `dist/`, then `scripts/cache.mjs` generates the service worker and cache version from the built files.
+
+### Verify changes
 
 ```sh
 npm test
@@ -46,33 +54,42 @@ npx playwright install --with-deps chromium
 GRAVITO_TEST_AI_MOCK=1 npm run test:e2e
 ```
 
-Le suite locali usano workerd e SQLite. La configurazione in `tests/` sostituisce la chiamata al provider e contiene solo dati fittizi. Non pubblicarla. Per usare un browser già installato imposta `CHROMIUM_PATH`. Per la verifica di installabilità imposta `PWA_CHROMIUM_PATH` al percorso di Chrome o Chromium completo.
+The room tests use local workerd and SQLite. The AI tests simulate provider responses. Keep the mock configuration in `tests/` local. To reuse an installed browser, set `CHROMIUM_PATH`. For the installability check, set `PWA_CHROMIUM_PATH` to a full Chrome or Chromium executable.
 
-## Prima pubblicazione su Cloudflare
+## Architecture
 
-1. Crea e verifica il tuo account Cloudflare. In **Workers & Pages** registra il sottodominio gratuito `workers.dev` dell’account se richiesto. In **Workers & Pages → Overview** copia l’**Account ID**. Non occorre creare manualmente un Worker, un database o un progetto Pages.
-2. In **My Profile → API Tokens → Create Token** crea un token personalizzato. Seleziona **Account → Workers Scripts → Edit** e limita **Account Resources** al solo account di Gravito. Salva il token alla creazione. Per questo indirizzo non servono permessi DNS o Workers Routes.
-3. In GitHub, nel repository ufficiale, apri **Settings → Secrets and variables → Actions**. In **Secrets → New repository secret** salva il token come `CLOUDFLARE_API_TOKEN`. In **Variables → New repository variable** salva l’ID come `CLOUDFLARE_ACCOUNT_ID`. L’ID abilita il job di pubblicazione. Non inserire questi valori nei file del progetto.
-4. Dopo aver verificato la pull request, uniscila a `main`. Il workflow **Gravito** verifica il progetto e pubblica il Worker, gli asset e le classi SQLite definite in `wrangler.jsonc`. Se hai configurato l’account dopo il merge, usa **Actions → Gravito → Run workflow → main**. Ogni successivo push su `main` ripete i controlli prima del deploy. Le pull request eseguono solo i controlli. Non collegare un secondo sistema di build su Cloudflare.
-5. In **Actions → Gravito → deploy** leggi l’URL effettivo, nella forma `https://gravito.<sottodominio>.workers.dev`. Usa questo indirizzo per tutti, anche per l’IA. Prova a completare un turno con un telefono su rete mobile e un altro su Wi-Fi, poi ricarica entrambe le schede.
-6. Lascia attivo GitHub Pages fino a verifica conclusa. Rimuovere il vecchio workflow lascia online l’ultima pubblicazione. I due indirizzi hanno stanze, cache e sessioni separate. Fai finire le partite già avviate, condividi il nuovo link e reinstalla la PWA dal nuovo indirizzo. Solo allora usa **Settings → Pages → Unpublish site** in GitHub per ritirare la vecchia versione.
+- The `gravito` Cloudflare Worker serves the PWA and accepts same-origin WebSockets at `/api/rooms/<code>`. Players can use different networks. The host controls progression without running a server or opening ports.
+- Each room uses one SQLite-backed `GameRoom` Durable Object. It persists sessions, private orders and AI operations, validates commands and expires after 24 hours of inactivity. Positions become public one word at a time. Complete orders appear only in results.
+- Cloudflare limits each IP at each location to approximately 20 creations and 120 other connections per minute. Each socket allows 40 commands per 10-second window, excluding automatic pings.
+- `src/engine.ts` controls rounds and `src/scoring.ts` calculates scores. The Worker reads `src/data/words.csv` and `src/data/poles.csv` as plain text. Each word has adjacent English and Italian labels. Each pole pair has two such groups. Keep shared labels consistent across files and avoid embedded commas. The server uses English labels for new rounds. Clients recognize either label so that saved Italian rounds still work.
 
-## IA facoltativa
+## Deploy to Cloudflare
 
-Puoi fermarti al punto precedente. L’IA appare solo con tutti i valori richiesti. Per abilitarla, in **Workers & Pages → gravito → Settings → Variables and Secrets** aggiungi questi tre valori come **Secret** e applica le modifiche con **Deploy**. Restano nel Worker anche ai successivi deploy tramite GitHub.
+1. Verify your Cloudflare account. Register a free `workers.dev` subdomain if prompted under **Workers & Pages**. Copy the account ID from **Overview**. The workflow creates the Worker and SQLite classes.
+2. Under **My Profile → API Tokens → Create Token**, create a custom token with **Account → Workers Scripts → Edit** scoped to the Gravito account. Save it when issued. The default domain needs no DNS or Workers Routes permissions.
+3. In the official GitHub repository, open **Settings → Secrets and variables → Actions**. Save `CLOUDFLARE_API_TOKEN` as a repository secret and `CLOUDFLARE_ACCOUNT_ID` as a variable. The variable enables deployment. Keep credentials out of source control.
+4. Merge the reviewed pull request into `main`. The **Gravito** workflow verifies changes before deploying the Worker, assets and migrations in `wrangler.jsonc`. Pull requests run checks only. If configured after merging, select **Actions → Gravito → Run workflow → main**. Avoid setting up a second Cloudflare build.
+5. Find the actual URL in the deploy job output, typically `https://gravito.<subdomain>.workers.dev`. Use the same address for everyone. Complete a round across mobile data and Wi-Fi, then reload both tabs.
+6. If migrating from GitHub Pages, leave the old site available until verification finishes. Removing its workflow leaves the last deployment online. Rooms, caches and sessions are separate across origins. Let games finish, share the new URL and reinstall the PWA before choosing **Settings → Pages → Unpublish site**.
 
-| Nome | Valore |
+## Optional AI setup
+
+In **Workers & Pages → gravito → Settings → Variables and Secrets**, add all three values as secrets and select **Deploy**. They persist across GitHub deployments.
+
+| Secret | Value |
 | --- | --- |
-| `OPENAI_API_SECRET` | Chiave di un progetto OpenAI dedicato con accesso alla Responses API e al modello scelto |
-| `GRAVITO_AI_ACCESS_PIN` | Otto cifre casuali, inclusi eventuali zeri iniziali. Condividi solo il PIN con gli host autorizzati |
-| `AI_PRICING` | `gpt-6-luna:<input>:<output>`, sostituendo i due segnaposto con le tariffe massime verificate in nanodollari per token |
+| `OPENAI_API_SECRET` | Dedicated OpenAI project key with access to the Responses API and selected model |
+| `GRAVITO_AI_ACCESS_PIN` | Eight random digits, including any leading zeros. Share only with authorized hosts. |
+| `AI_PRICING` | `gpt-6-luna:<input>:<output>` with verified maximum rates in nanodollars per token |
 
-Controlla [le tariffe ufficiali](https://developers.openai.com/api/docs/pricing/) applicabili al tuo progetto per il livello standard. Moltiplica i prezzi in USD per milione di token per 1000 e arrotonda ciascun risultato per eccesso all’intero positivo. Per l’input usa la tariffa più alta applicabile, inclusa l’eventuale scrittura in cache. Se non hai dati certi, lascia `AI_PRICING` assente. I numeri delle simulazioni non sono un listino. Il server controlla formato e corrispondenza del modello, ma non può verificare il contratto del provider o gli aggiornamenti di prezzo.
+Check the [official pricing](https://developers.openai.com/api/docs/pricing/) for your project’s standard tier. Multiply each USD price per million tokens by 1,000 and round up to a positive integer. Use the highest applicable input rate, including cache writes. Leave `AI_PRICING` unset if uncertain. Mock values are for testing only. The Worker checks format and model identity but cannot verify your contract or future price changes.
 
-Il modello predefinito è GPT-6 Luna. Per cambiarlo modifica `AI_MODEL` in `wrangler.jsonc` e aggiorna l’identificativo e le due tariffe in `AI_PRICING`. Finché non coincidono, l’IA resta inattiva. Scegli solo modelli di testo con fatturazione per token compatibili con Responses, output strutturato, `reasoning.effort=none` e i limiti indicati sotto. Per disattivare l’IA imposta `AI_ENABLED` a `"false"` nella configurazione o rimuovi la chiave dal Worker. Le richieste già partite possono terminare.
+To change the default GPT-6 Luna model, update `AI_MODEL` in `wrangler.jsonc` and the model ID and both rates in `AI_PRICING`. Mismatches disable AI. Use a token-billed text model supporting Responses, structured output, `reasoning.effort=none` and the limits below. To disable AI, set `AI_ENABLED` to `"false"` or remove the key. Pending calls may finish.
 
-- Il Durable Object condiviso `AIBudget` blocca nuovi accessi dopo 5 PIN errati per stanza o 30 complessivi negli ultimi 10 minuti. Le partite già autorizzate proseguono.
-- Il provider riceve solo istruzioni, ruolo dell’IA, poli e sette parole. Non riceve nomi, PIN, codici stanza o risposte degli altri. Il server valida le sette posizioni distinte e le spiegazioni, mostrate una alla volta.
-- Il registro condiviso prenota prima di ogni tentativo il costo di 8192 token in ingresso e 768 in uscita, con un corpo massimo di 4096 byte. Il limite giornaliero è di 60 tentativi e 2 USD stimati, con azzeramento a mezzanotte UTC. Solo consumi validi entro i limiti riducono la prenotazione. Il calcolo dipende dalle tariffe e dai limiti verificati. Controlla anche i consumi sul portale OpenAI. Il limite non copre Cloudflare o altre applicazioni.
-- Per un primo collaudo a pagamento puoi impostare `AI_ACCEPTANCE` a `"true"` prima di configurare i segreti. Questo aggiunge un tetto cumulativo di 3 tentativi e 5 USD stimati, sempre nel limite giornaliero. Ripristina `"false"` per l’uso normale.
-- Dopo 12 secondi la richiesta scade. In caso di errore l’host può riprovare una volta con una nuova prenotazione o ricominciare senza IA. Una chiamata interrotta da un riavvio non viene ripetuta automaticamente.
+### Privacy and spending limits
+
+- The shared `AIBudget` blocks new authorizations after five failed PINs in a room or 30 globally within ten minutes. Authorized games continue.
+- The provider receives instructions, role, poles and seven words. Names, PINs, room codes and other players’ orders stay on the server. GravitAI supplies English and Italian explanations in one response. The Worker validates both versions for all seven unique placements and releases each explanation only when that card is revealed. Older saved rounds may have only the original explanation.
+- Each attempt reserves 8,192 input and 768 output tokens, with a 4,096-byte request body limit. Daily limits are 60 attempts and an estimated USD 2, resetting at midnight UTC. Only valid usage within bounds reduces the reservation. Monitor OpenAI usage separately. Estimates depend on configured rates and exclude Cloudflare and other applications.
+- For an initial paid trial, set `AI_ACCEPTANCE` to `"true"` before adding secrets. This adds cumulative limits of three attempts and an estimated USD 5 within the daily limits. Restore `"false"` for normal use.
+- Requests time out after 12 seconds. On failure, the host can retry once with a new reservation or restart without AI. A server restart does not automatically repeat an interrupted call.

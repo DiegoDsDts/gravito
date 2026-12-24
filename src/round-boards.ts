@@ -1,3 +1,5 @@
+import { cardLabel } from './cards'
+import { t } from './i18n'
 import { escape } from './markup'
 import { nextReveals } from './reveal-order'
 import { pointsFromDistance } from './scoring'
@@ -5,16 +7,17 @@ import type { State } from './protocol'
 import { colorForGap } from './card-colors'
 
 function boardMarkup(name: string, master: boolean) {
-  return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${escape(name)}">
-    <div class="board-player"><b title="${escape(name)}">${escape(name)}</b><small>${master ? 'Master' : ''}</small>
-      <div class="round-points" hidden><strong></strong> <span>punti</span></div></div>
+  const label = escape(name)
+  return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${label}">
+    <div class="board-player"><b title="${label}">${label}</b><small>${master ? 'Master' : ''}</small>
+      <div class="round-points" hidden><strong></strong> <span>${t('points')}</span></div></div>
     <ol class="board-cards">
       ${Array.from({ length: 7 }, (_, i) => `<li class="reveal-card">
         <div class="card-faces">
           <div class="card-back">${i + 1}</div>
           <div class="card-front" tabindex="-1" aria-hidden="true"></div>
         </div>
-        ${master ? `<button class="reveal-action" aria-label="Scopri carta ${i + 1}" hidden></button>` : ''}
+        ${master ? `<button class="reveal-action" aria-label="${t('Reveal card')} ${i + 1}" hidden></button>` : ''}
       </li>`).join('')}
     </ol>
   </section>`
@@ -22,7 +25,7 @@ function boardMarkup(name: string, master: boolean) {
 
 export class RoundBoards {
   readonly roundId: string
-  private readonly columns: Map<string, HTMLElement>
+  private readonly columns: Map<string, { cards: NodeListOf<HTMLElement>, score: HTMLElement }>
   private readonly buttons: HTMLButtonElement[]
   private step = 0
 
@@ -31,7 +34,10 @@ export class RoundBoards {
     const players = [state.players.find(p => p.id === state.master)!, ...state.players.filter(p => p.id !== state.master)]
     root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master)).join('')
     const columns = root.querySelectorAll<HTMLElement>('.reveal-board')
-    this.columns = new Map(players.map((p, i) => [p.id, columns[i]]))
+    this.columns = new Map(players.map((p, i) => [p.id, {
+      cards: columns[i].querySelectorAll<HTMLElement>('.reveal-card'),
+      score: columns[i].querySelector<HTMLElement>('.round-points')!,
+    }]))
     this.buttons = Array.from(root.querySelectorAll('.reveal-action'))
     this.buttons.forEach((button, position) => {
       button.onclick = () => onReveal(position, this.step)
@@ -48,17 +54,18 @@ export class RoundBoards {
     const previousFocus = this.buttons.findIndex(button => button === document.activeElement)
 
     for (const { word, positions } of revealed.slice(this.step)) {
+      const label = escape(cardLabel(word))
       const masterPosition = positions[state.master]
       const bestGap = Math.min(...state.players.filter(p => p.id !== state.master)
         .map(p => Math.abs(positions[p.id] - masterPosition)))
       for (const [id, column] of this.columns) {
-        const card = column.querySelectorAll('.reveal-card')[positions[id]]
+        const card = column.cards[positions[id]]
         const front = card.querySelector<HTMLElement>('.card-front')!
         const master = id === state.master
         const gap = Math.abs(positions[id] - masterPosition)
         front.style.backgroundColor = colorForGap(master ? bestGap : gap)
-        front.innerHTML = `<span>${escape(word)}</span>${master ? '' :
-          `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? 'Nessun punto perso' : `${gap} ${gap === 1 ? 'punto perso' : 'punti persi'}`}</span>`}`
+        front.innerHTML = `<span>${label}</span>${master ? '' :
+          `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? t('No points lost') : `${gap} ${gap === 1 ? t('point lost') : t('points lost')}`}</span>`}`
         front.removeAttribute('aria-hidden')
         card.querySelector('.card-back')!.setAttribute('aria-hidden', 'true')
         card.classList.add('is-revealed')
@@ -73,7 +80,7 @@ export class RoundBoards {
       focus?.focus({ preventScroll: true })
     }
     for (const result of state.results) {
-      const score = this.columns.get(result.id)!.querySelector<HTMLElement>('.round-points')!
+      const score = this.columns.get(result.id)!.score
       score.querySelector('strong')!.textContent = String(pointsFromDistance(result.distance))
       score.hidden = false
     }

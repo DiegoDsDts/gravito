@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { Game, type GameSnapshot } from '../src/engine'
+import { Game, samePlayerName, type GameSnapshot } from '../src/engine'
 import { isRequest, validName, type Reply } from '../src/protocol'
 import { deck } from './deck'
 import { enabled, infer, measuredCost, prepare, timeoutMs, type AISettings, type Decision } from './ai'
@@ -38,11 +38,11 @@ interface Session {
 }
 
 const maxPlayers = 20
-const aiName = 'Gravito IA'
-const aiFailure = 'Gravito IA non ha risposto. L’host può riprovare o ricominciare senza IA.'
-const aiUnavailable = 'Gravito IA è al momento indisponibile o ha raggiunto il limite di utilizzo.'
-const missing = 'Stanza non trovata. Controlla il codice.'
-const invalid = 'Azione non valida.'
+const aiName = 'GravitAI'
+const aiFailure = 'GravitAI did not respond. The host can retry or restart without AI.'
+const aiUnavailable = 'GravitAI is temporarily unavailable or has reached its usage limit.'
+const missing = 'Room not found. Check the code.'
+const invalid = 'Invalid action.'
 
 export default {
   async fetch(request, env) {
@@ -77,9 +77,13 @@ export class GameRoom extends DurableObject<Env> {
       const room = await ctx.storage.get<SavedGame>('room')
       if (!room) return
       this.game = new Game('', deck, room.game)
+      const bot = this.game.state.players.find(player => player.ai)
+      if (bot) bot.name = aiName
       this.identities = new Map(room.identities)
       this.expires = room.expires
       this.ai = room.ai
+      if (this.ai?.status === 'failed' && ![aiFailure, aiUnavailable].includes(this.ai.message ?? ''))
+        this.ai.message = aiFailure
       this.syncPresence()
     })
   }
@@ -103,26 +107,26 @@ export class GameRoom extends DurableObject<Env> {
     const mode = url.searchParams.get('mode')
     const name = url.searchParams.get('name')
     if (!validName(name) || !['create', 'join', 'resume'].includes(mode ?? ''))
-      return reject('Nome o richiesta non validi.')
+      return reject('Invalid name or request.')
 
     // Expiration and creation share the same gate as the alarm.
     return this.ctx.blockConcurrencyWhile(async () => {
       if (this.game && this.expires <= Date.now()) await this.clearRoom()
       let id = this.identities.get(token)
       if (mode === 'create' && this.game && id !== this.game.state.players[0].id)
-        return reject('Codice già in uso. Riprova.', true)
+        return reject('Code already in use. Try again.', true)
       if (!this.game) {
         if (mode !== 'create') return reject(missing)
-        if (!name.trim().localeCompare(aiName, 'it', { sensitivity: 'base' }))
-          return reject('Scegli un nome diverso da Gravito IA.')
+        if (samePlayerName(name, aiName))
+          return reject('Choose a name other than GravitAI.')
         await this.ctx.storage.setAlarm(Date.now() + this.lifetime)
         this.game = new Game(name, deck)
         id = this.game.state.players[0].id
       } else if (!id) {
-        if (mode !== 'join') return reject('Sessione non più disponibile.')
-        if (!name.trim().localeCompare(aiName, 'it', { sensitivity: 'base' }))
-          return reject('Scegli un nome diverso da Gravito IA.')
-        if (this.game.state.players.length >= maxPlayers) return reject('Stanza piena.')
+        if (mode !== 'join') return reject('Session no longer available.')
+        if (samePlayerName(name, aiName))
+          return reject('Choose a name other than GravitAI.')
+        if (this.game.state.players.length >= maxPlayers) return reject('Room full.')
         try {
           id = this.game.join(name).id
         } catch (error) {
@@ -179,8 +183,10 @@ export class GameRoom extends DurableObject<Env> {
       const actor = aiMaster && id === state.players[0].id ? state.master : id
       if (!game.reveal(actor, message.roundId, message.position, message.step)) return
       const last = state.revealed?.at(-1)
-      if (last && this.ai?.round === state.roundId && this.ai.decision)
+      if (last && this.ai?.round === state.roundId && this.ai.decision) {
         last.aiExplanation = this.ai.decision.explanations[last.word]
+        last.aiExplanationIt = this.ai.decision.explanationsIt?.[last.word]
+      }
     } else {
       if (id !== state.players[0].id || message.roundId !== state.roundId)
         return this.send(socket, { type: 'notice', message: invalid })
@@ -327,7 +333,7 @@ export class GameRoom extends DurableObject<Env> {
     const state = game.state
     let allowed = false
     try { allowed = await this.budget.checkPin(this.ctx.id.toString(), pin) } catch { /* Fail closed. */ }
-    if (!allowed) return this.send(socket, { type: 'notice', message: 'Codice IA non valido o troppi tentativi. Riprova tra qualche minuto.' })
+    if (!allowed) return this.send(socket, { type: 'notice', message: 'Invalid AI code or too many attempts. Try again in a few minutes.' })
     if (this.game !== game || game.state !== state || this.member(socket) !== state.players[0].id ||
       state.phase !== 'lobby' || state.players.length >= maxPlayers || state.players.some(p => p.ai)) return
     game.join(aiName).ai = true
@@ -371,22 +377,25 @@ export class GameRoom extends DurableObject<Env> {
     void this.ctx.storage.put<SavedGame>('room', {
       game: game.snapshot(), identities: [...this.identities], expires: this.expires, ai: this.ai,
     })
+    const aiAvailable = enabled(this.env)
     const aiStatus = this.ai?.status === 'failed' ? {
-      state: 'failed' as const, canRetry: this.ai.attempt < 2 && enabled(this.env), message: this.ai.message!,
+      state: 'failed' as const, canRetry: this.ai.attempt < 2 && aiAvailable, message: this.ai.message!,
     } : this.ai && this.ai.status !== 'done' ? {
-      state: 'pending' as const, canRetry: false, message: 'Gravito IA sta ordinando le parole…',
+      state: 'pending' as const, canRetry: false, message: 'GravitAI is sorting the words…',
     } : undefined
-    const state = { ...game.state, aiAvailable: enabled(this.env), aiStatus }
+    // Only the recipient ID varies across sockets. Encode the public state once.
+    const state = JSON.stringify({ ...game.state, aiAvailable, aiStatus })
     for (const socket of this.ctx.getWebSockets()) {
       const me = this.member(socket)
-      if (me && players.has(me)) this.send(socket, { type: 'state', me, state })
+      if (me && players.has(me) && socket.readyState === WebSocket.OPEN)
+        socket.send(`{"type":"state","me":${JSON.stringify(me)},"state":${state}}`)
     }
   }
 
   private async clearRoom() {
     for (const socket of this.ctx.getWebSockets()) {
       socket.serializeAttachment(null)
-      this.send(socket, { type: 'error', message: 'La stanza è stata chiusa.' })
+      this.send(socket, { type: 'error', message: 'The room has been closed.' })
       socket.close(1000)
     }
     this.game = undefined

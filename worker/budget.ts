@@ -47,9 +47,11 @@ export class AIBudget extends DurableObject<AISettings> {
     const acceptance = this.env.AI_ACCEPTANCE === 'true'
     return this.ctx.storage.transactionSync(() => {
       const current = this.totals(day)
-      const ost = this.totals('acceptance')
-      if (current.calls >= maxDailyCalls || current.amount + reservation > dailyLimit ||
-        (acceptance && (ost.calls >= maxAcceptanceCalls || ost.amount + reservation > acceptanceLimit))) return
+      if (current.calls >= maxDailyCalls || current.amount + reservation > dailyLimit) return
+      if (acceptance) {
+        const usage = this.totals('acceptance')
+        if (usage.calls >= maxAcceptanceCalls || usage.amount + reservation > acceptanceLimit) return
+      }
       // Retain receipts through the day boundary. Their operation IDs are unique.
       this.sql.exec("DELETE FROM reservations WHERE day < date(?, '-1 day')", day)
       const insert = this.sql.exec(

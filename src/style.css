@@ -361,7 +361,7 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
   overflow-wrap: anywhere;
 }
 .round-outcome { font: bold 22px/1.2 var(--serif); overflow-wrap: anywhere }
-@media(max-width:540px) {
+@media(max-width:760px) {
   #ranking-open:not([hidden]) { justify-content: center; min-width: 36px }
   #ranking-open span { display: none }
   header { height: 64px; padding: 0 18px }
@@ -369,6 +369,8 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
   nav button { padding: 6px; font-size: 13px }
   #brand:has(.logo) { font-size: 22px }
   #brand .logo { display: none }
+}
+@media (max-width: 540px) {
   .home { margin-top: clamp(25px, calc(43svh - 265px), 140px) }
   .identity h1 { font-size: 76px }
   .identity .logo { width: 190px }
@@ -397,3 +399,17 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
 #ai-form { display: grid; gap: .75rem; margin-block: 1rem; }
 #ai-explanation { margin-block: .75rem; overflow-wrap: anywhere; }
 #interrupt button + button { margin-inline-start: .5rem; }
+
+#language {
+  min-height: 36px;
+  padding: 4px 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 470px) {
+  .in-room #brand { display: none }
+  .in-room nav { width: 100%; justify-content: space-between }
+  .in-room header { padding-inline: 8px }
+  #language { padding-inline: 2px }
+}

@@ -50,7 +50,8 @@ export class GameRoom extends Room {
     await new Promise(resolve => setTimeout(resolve, mode === 'slow' ? 3500 : 300))
     if (mode === 'outage') return new Response(null, { status: 503 })
     const placements = words.map(({ id }: { id: string }) => ({
-      id: mode === 'invalid' ? 'w1' : id, explanation: 'Associazione di prova ' + id,
+      id: mode === 'invalid' ? 'w1' : id, explanation: 'Sample association ' + id,
+      explanationIt: 'Associazione di prova ' + id,
     })).reverse()
     return Response.json({
       status: 'completed', usage: { input_tokens: 300, output_tokens: 120 },

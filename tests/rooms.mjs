@@ -66,7 +66,7 @@ try {
   while (otherCode === code) otherCode = roomCode()
   const other = client(otherCode, 'Other', 'create')
   assert.deepEqual((await state(other)).state.players.map(p => p.name), ['Other'])
-  assert.match((await error(client(code, 'Host', 'resume'))).message, /Sessione non più disponibile/)
+  assert.match((await error(client(code, 'Host', 'resume'))).message, /Session no longer available/)
   assert.equal((await error(client(code, 'Other', 'create'))).collision, true)
 
   guest.send({ type: 'next', roundId: '' })
@@ -122,7 +122,7 @@ try {
   await state(guest, s => s.summaryShown)
   host.send({ type: 'leave' })
   await error(guest)
-  assert.match((await error(client(code, 'Guest', 'join'))).message, /Stanza non trovata/)
+  assert.match((await error(client(code, 'Guest', 'join'))).message, /Room not found/)
 
   if (!published) {
     const observer = client(otherCode, 'Other', 'resume', other.token)

@@ -1,3 +1,4 @@
+import { readDeck } from '../src/deck'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -9,23 +10,27 @@ import { distance, closestPair, pointsFromDistance, rankingFor } from '../src/sc
 const words = [...'abcdefg']
 const deck = { words, pairs: [['A', 'B'] as [string, string]] }
 
-test('I mazzi contengono parole distinte e coppie valide', () => {
-  function rows(file: string) {
-    return readFileSync('src/data/' + file + '.csv', 'utf8').trim().split(/\r?\n/).slice(1)
+test('Both languages identify the same cards, including shared words and poles', () => {
+  const csv = (name: string) => readFileSync('src/data/' + name + '.csv', 'utf8')
+  const { words, pairs } = readDeck(csv('words'), csv('poles'))
+  assert.equal(words.length, 664)
+  assert.equal(pairs.length, 200)
+  const labels = new Map<string, string>()
+  for (const card of [...words, ...pairs.flat()]) {
+    assert.equal(card.length, 2)
+    for (const label of card) {
+      assert.ok(label && label.trim() === label)
+      if (labels.has(label)) assert.equal(labels.get(label), card[0])
+      labels.set(label, card[0])
+    }
   }
-  const cards = rows('carte_parola')
-  assert.ok(cards.length >= 9) // Sette carte disponibili anche escludendo entrambi i poli.
-  assert.equal(new Set(cards).size, cards.length)
-  assert.ok(cards.every(w => w && !w.includes(',')))
-  const poles = rows('carte_poli_v2')
-  assert.ok(poles.length > 0)
-  for (const pair of poles) {
-    const [a, b, ...rest] = pair.split(',')
-    assert.ok(a && b && a !== b && rest.length === 0)
+  for (const language of [0, 1]) {
+    assert.equal(new Set(words.map(card => card[language])).size, words.length)
+    for (const [a, b] of pairs) assert.notEqual(a[language], b[language])
   }
 })
 
-test('Tutte le 5040 permutazioni hanno Distanza simmetrica fra 0 e 24', () => {
+test('All 5040 permutations have symmetric distance between 0 and 24', () => {
   const scores: number[] = []
   function visit(prefix: string[], rest: string[]) {
     if (!rest.length) {
@@ -43,7 +48,7 @@ test('Tutte le 5040 permutazioni hanno Distanza simmetrica fra 0 e 24', () => {
   assert.equal(pointsFromDistance(distance(words, words)), 24)
 })
 
-test('Rotazione, totale, conferme duplicate e riservatezza', () => {
+test('Rotation, totals, duplicate submissions and privacy', () => {
   const game = new Game('Ada', deck)
   game.join('Leo')
   game.join('Eva')
@@ -95,7 +100,7 @@ test('Rotazione, totale, conferme duplicate e riservatezza', () => {
   assert.ok(game.state.players.every(p => !p.total))
 })
 
-test('Due giocatori condividono il punteggio', () => {
+test('Two players share a score', () => {
   const game = new Game('A', deck)
   game.join('B')
   game.next()
@@ -107,7 +112,7 @@ test('Due giocatori condividono il punteggio', () => {
   assert.ok(!isRequest({ type:'next' }))
 })
 
-test('Le coppie classiche possono invertirsi e i poli casuali possono provenire da coppie diverse', t => {
+test('Classic pairs can flip and random poles can come from different pairs', t => {
   const pairs: [string, string][] = [['A', 'B'], ['C', 'D']]
   const cases = [
     { randomPoles: false, draws: [0, 0.1], expected: ['A', 'B'] },
@@ -128,7 +133,7 @@ test('Le coppie classiche possono invertirsi e i poli casuali possono provenire 
   }
 })
 
-test('L’affinità confronta anche le coppie senza Master e non sceglie in caso di parità', () => {
+test('Closest pair includes non-Masters and excludes ties', () => {
   const master = { id: 'ada', order: words, distance: 0 }
   const guest = { id: 'bruno', order: [...words].reverse(), distance: 24 }
   const otherGuest = { ...guest, id: 'carla' }
@@ -137,7 +142,7 @@ test('L’affinità confronta anche le coppie senza Master e non sceglie in caso
   assert.equal(closestPair([master, guest, otherGuest, { ...guest, id: 'dario' }]), undefined)
 })
 
-test('La classifica ordina alfabeticamente i giocatori a pari punti', () => {
+test('Standings sort tied players alphabetically', () => {
   const game = new Game('Zeno', deck)
   game.join('Bruno')
   const ada = game.join('Àda')
@@ -146,4 +151,33 @@ test('La classifica ordina alfabeticamente i giocatori a pari punti', () => {
   game.state.phase = 'results'
   for (const player of game.state.players) player.total = player === ada ? 6 : 8
   assert.deepEqual(rankingFor(game.state).map(player => player.name), ['Àda', 'Bruno', 'Carla', 'Zeno'])
+})
+
+test('Joining ignores case, surrounding spaces and accents when checking names', () => {
+  const game = new Game('Ada', deck)
+  assert.throws(() => game.join('  ÀDA '), /Name already taken/)
+  assert.equal(game.state.players.length, 1)
+})
+
+test('A draw excludes both poles and leaves the shared deck intact', () => {
+  const pool = { words: [...words, 'A', 'B'], pairs: deck.pairs }
+  const original = structuredClone(pool)
+  const game = new Game('Ada', pool)
+  game.next()
+  assert.deepEqual(game.state.words, words)
+  assert.deepEqual(pool, original)
+})
+
+test('A saved round keeps its original cards and private orders through a deck change', () => {
+  const game = new Game('Ada', deck)
+  const guest = game.join('Bruno')
+  game.next()
+  const { master, roundId } = game.state
+  assert.ok(game.submit(master, roundId, words))
+  const restored = new Game('', { ...deck, words: [...'hijklmn'] }, structuredClone(game.snapshot()))
+  assert.deepEqual(restored.state.words, words)
+  assert.ok(restored.submit(guest.id, roundId, [...words].reverse()))
+  assert.ok(restored.reveal(master, roundId, 0, 0))
+  assert.deepEqual(restored.state.revealed, [{ word: 'a', positions: { [master]: 0, [guest.id]: 6 } }])
+  assert.deepEqual(restored.state.results, [])
 })

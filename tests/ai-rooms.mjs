@@ -93,7 +93,8 @@ async function play(host, guests, state, bot) {
     done = await host.state(s => s.revealed?.length === step + 1)
     for (const item of done.revealed) {
       const id = 'w' + (words.indexOf(item.word) + 1)
-      assert.equal(item.aiExplanation, 'Associazione di prova ' + id)
+      assert.equal(item.aiExplanation, 'Sample association ' + id)
+      assert.equal(item.aiExplanationIt, 'Associazione di prova ' + id)
     }
   }
   assert.equal(done.phase, 'results')
@@ -121,10 +122,10 @@ try {
   assert.equal((await solo.host.state(s => s.rounds === 2)).phase, 'lobby')
   for (const malformed of ['old-style-code-with-letters', '1234567', '123456789', '12345678\n', 12345678]) {
     solo.host.send('ai-add', '', { pin: malformed })
-    assert.equal((await solo.host.notice()).message, 'Azione non valida.')
+    assert.equal((await solo.host.notice()).message, 'Invalid action.')
   }
   solo.host.send('ai-add', '', { pin: '87654321' })
-  assert.match((await solo.host.notice()).message, /Codice IA non valido/)
+  assert.match((await solo.host.notice()).message, /Invalid AI code/)
   let bot = await add(solo.host)
   solo.host.send('ai-add', '', { pin })
   solo.host.send('next')
@@ -166,7 +167,7 @@ try {
   const locked = await enter('100003')
   for (let i = 0; i < 5; i++) {
     locked.host.send('ai-add', '', { pin: '87654321' })
-    assert.match((await locked.host.notice()).message, /Codice IA non valido/)
+    assert.match((await locked.host.notice()).message, /Invalid AI code/)
   }
   locked.host.send('ai-add', '', { pin })
   await locked.host.notice()
@@ -241,9 +242,9 @@ try {
 
   const expiring = await enter('100009')
   const closed = await expiring.host.receive(m => m.type === 'error', 'room expiry')
-  assert.match(closed.message, /chiusa/)
+  assert.match(closed.message, /closed/)
   const expired = client('100009', 'Host', 'resume', expiring.host.token)
-  assert.match((await expired.receive(m => m.type === 'error', 'expired session')).message, /non trovata/)
+  assert.match((await expired.receive(m => m.type === 'error', 'expired session')).message, /not found/)
 
   // Six unrelated rooms exhaust the shared rolling PIN limit.
   for (let i = 0; i < 6; i++) {
@@ -256,7 +257,7 @@ try {
   }
   const fresh = await enter('100016')
   fresh.host.send('ai-add', '', { pin })
-  assert.match((await fresh.host.notice()).message, /troppi tentativi/)
+  assert.match((await fresh.host.notice()).message, /too many attempts/)
   fresh.host.send('next')
   assert.equal((await fresh.host.state(s => s.phase === 'sorting')).players.length, 1)
   console.log('Mock AI games, round Master, privacy, restart, PIN, invalid responses, retries, late results and shared budget passed.')

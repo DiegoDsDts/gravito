@@ -51,7 +51,7 @@ async function drag(page: Page) {
 }
 
 for (const count of [2,3,4]) {
-  test('Partita completa con ' + count + ' giocatori', async ({ browser }) => {
+  test('Full game with ' + count + ' players', async ({ browser }) => {
     const host = await enter(browser, names[0])
     const code = await host.locator('#copy b').innerText()
     const pages = [host]
@@ -60,29 +60,29 @@ for (const count of [2,3,4]) {
       await expect(guest.locator('#copy b')).toHaveText(code)
       pages.push(guest)
     }
-    await host.locator('select').selectOption(String(count))
-    await host.getByText('Inizia partita').click()
+    await host.locator('#round-count').selectOption(String(count))
+    await host.getByText('Start game').click()
     for (let turn=0;turn<count;turn++) {
       for (const [i,page] of pages.entries()) {
         await expect(page.locator('#cards button')).toHaveCount(7)
-        await expect(page.locator('.board .row')).toContainText(turn===i ? 'Sei il Master' : 'Master · '+names[turn])
+        await expect(page.locator('.board .row')).toContainText(turn===i ? 'You are the Master' : 'Master · '+names[turn])
         expect(await page.locator('#cards button').allTextContents()).toEqual(await host.locator('#cards button').allTextContents())
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
       if (turn === 0) {
         const guest = pages[1]
-        await guest.getByRole('button', { name: 'Classifica', exact: true }).click()
+        await guest.getByRole('button', { name: 'Standings', exact: true }).click()
         await expect(guest.locator('#ranking-dialog .person b')).toHaveText(Array(count).fill('0'))
-        await guest.getByRole('button', { name: 'Chiudi', exact: true }).click()
+        await guest.getByRole('button', { name: 'Close', exact: true }).click()
       }
       await drag(host)
-      await host.getByRole('button', { name: 'Conferma', exact: true }).click()
-      await expect(host.getByText('Aspettiamo gli altri')).toBeVisible()
+      await host.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await expect(host.getByText('Waiting for others')).toBeVisible()
       for (const page of pages.slice(1)) {
         const messages = frames.get(page)!
         expect(messages.length).toBeGreaterThan(0)
         expect(messages.filter(m => JSON.parse(m).state?.phase !== 'results').join('')).not.toContain('"order":')
-        await page.getByRole('button', { name: 'Conferma', exact: true }).click()
+        await page.getByRole('button', { name: 'Confirm', exact: true }).click()
       }
       const master = pages[turn]
       for (const page of pages) {
@@ -100,7 +100,7 @@ for (const count of [2,3,4]) {
       }
       const sequence = [1,7,2,6,3,5,4]
       for (const [step, card] of sequence.entries()) {
-        await master.getByRole('button', { name: 'Scopri carta ' + card }).click()
+        await master.getByRole('button', { name: 'Reveal card ' + card }).click()
         await expect(host.locator('.is-revealed')).toHaveCount((step + 1) * count)
         const word = await master.locator('.is-master .card-front').nth(card - 1).locator('span').first().innerText()
         await expect(host.locator('.card-front').getByText(word, { exact: true })).toHaveCount(count)
@@ -111,7 +111,7 @@ for (const count of [2,3,4]) {
       }
       for (const page of pages) {
         await expect(page.locator('.is-revealed')).toHaveCount(count * 7)
-        await expect(page.locator('.is-master .round-points')).toHaveText((turn === 0 || count===2 ? 12 : 24) + ' punti')
+        await expect(page.locator('.is-master .round-points')).toHaveText((turn === 0 || count===2 ? 12 : 24) + ' points')
         const players = page.locator('.reveal-board:not(.is-master)')
         for (const [i, name] of names.slice(0, count).entries()) {
           if (i === turn) continue
@@ -122,43 +122,43 @@ for (const count of [2,3,4]) {
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
       await expect(host.locator('main .ranking-list')).toHaveCount(0)
-      await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+      await host.getByRole('button', { name: 'Round summary' }).click()
       for (const page of pages) {
-        await expect(page.locator('#summary-title')).toHaveText('Riepilogo del turno')
+        await expect(page.locator('#summary-title')).toHaveText('Round summary')
         if (count === 4) {
-          await expect(page.locator('.affinity')).toHaveText(/Nessuna coppia è stata più affine/)
+          await expect(page.locator('.affinity')).toHaveText(/No single pair was the closest match/)
         } else {
-          await expect(page.locator('.affinity-names')).toHaveText(count === 2 ? 'Ada e Bruno' : 'Bruno e Carla')
+          await expect(page.locator('.affinity-names')).toHaveText(count === 2 ? 'Ada and Bruno' : 'Bruno and Carla')
         }
       }
-      if (turn+1<count) await host.getByText('Prossimo turno').click()
+      if (turn+1<count) await host.getByText('Next round').click()
     }
     if (count === 2) {
-      await expect(host.locator('.round-outcome')).toHaveText('Punteggio totale · 24')
+      await expect(host.locator('.round-outcome')).toHaveText('Total score · 24')
       await host.setViewportSize({ width: 320, height: 740 })
       const exit = (await host.locator('#leave').boundingBox())!
       expect(exit.x + exit.width).toBeLessThanOrEqual(320)
     } else {
-      await expect(host.locator('.round-outcome')).toHaveText('Parità · ' + names.slice(1, count).join(', '))
+      await expect(host.locator('.round-outcome')).toHaveText('Tie · ' + names.slice(1, count).join(', '))
       const totals = Array(count - 1).fill(String(12 + 24 * (count - 1))).concat(String(12 * count))
       await expect(host.locator('.round-summary .person b')).toHaveText(totals)
     }
-    await host.getByText('Torna alla stanza').click()
+    await host.getByText('Back to room').click()
     for (const page of pages) await expect(page.locator('#copy')).toBeVisible()
     for (const page of pages) await page.close()
   })
 }
 
-test('Codice inesistente', async ({browser}) => {
+test('Unknown code', async ({browser}) => {
   const page = await enter(browser,'Eva','999999')
-  await expect(page.locator('#notice')).toContainText('Stanza non trovata')
+  await expect(page.locator('#notice')).toContainText('Room not found')
 })
 
-test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({browser}) => {
+test('Automatic reconnection, drafts, submissions and results after reload', async ({browser}) => {
   const host = await enter(browser,'Ada')
   const code = await host.locator('#copy b').innerText()
   const guest = await enter(browser,'Bruno',code)
-  await host.getByText('Inizia partita').click()
+  await host.getByText('Start game').click()
   await expect(guest.locator('#room-code')).toHaveText(code)
   await expect(guest.locator('html')).toHaveCSS('overscroll-behavior-y', 'none')
   const guestCard = guest.locator('#cards button').first()
@@ -166,10 +166,10 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
   const guestLabel = await guestCard.getAttribute('aria-label')
   await guest.reload()
   await expect(guest.getByRole('button', { name: guestLabel! })).toBeVisible()
-  await guest.getByRole('button', { name: 'Conferma', exact: true }).click()
-  await expect(guest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await guest.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(guest.getByText('Waiting for others')).toBeVisible()
   await guest.reload()
-  await expect(guest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await expect(guest.getByText('Waiting for others')).toBeVisible()
   await host.emulateMedia({ reducedMotion:'reduce' })
   const card = host.locator('#cards button').first()
   await card.press('ArrowDown')
@@ -180,36 +180,36 @@ test('Rientro automatico, bozze, conferme e risultati dopo ricarica', async ({br
   await host.reload()
   await expect(host.locator('#room-code')).toHaveText(code)
   await expect(host.getByRole('button', { name: hostLabel! })).toBeVisible()
-  await expect(guest.getByText('Aspettiamo gli altri')).toBeVisible()
-  await host.getByRole('button', { name: 'Conferma', exact: true }).click()
-  await host.getByRole('button', { name: 'Scopri carta 1' }).click()
+  await expect(guest.getByText('Waiting for others')).toBeVisible()
+  await host.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await host.getByRole('button', { name: 'Reveal card 1' }).click()
   await expect(guest.locator('.is-revealed')).toHaveCount(2)
   await host.reload()
   await expect(host.locator('.is-revealed')).toHaveCount(2)
   for (const position of [7,2,6,3,5,4]) {
-    await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
+    await host.getByRole('button', { name: 'Reveal card ' + position }).click()
   }
   await expect(guest.locator('.is-revealed')).toHaveCount(14)
-  const scores = ['14 punti','14 punti']
+  const scores = ['14 points','14 points']
   await expect(host.locator('.round-points')).toHaveText(scores)
   await host.reload()
   await expect(host.locator('.round-points')).toHaveText(scores)
   await expect(guest.locator('.round-points')).toHaveText(scores)
-  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+  await host.getByRole('button', { name: 'Round summary' }).click()
   await expect(guest.locator('#summary-title')).toBeVisible()
   await guest.reload()
-  await expect(guest.locator('.affinity-names')).toHaveText('Ada e Bruno')
+  await expect(guest.locator('.affinity-names')).toHaveText('Ada and Bruno')
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await expect(host.locator('h1')).toHaveText('Gravito')
-  await expect(guest.locator('#notice')).toContainText('La stanza è stata chiusa')
+  await expect(guest.locator('#notice')).toContainText('The room has been closed')
   await host.reload()
   await expect(host.locator('h1')).toHaveText('Gravito')
   await guest.close()
   await host.close()
 })
 
-test('Il tocco fuori chiude i modali senza confermare l’uscita', async ({ browser }) => {
+test('Tapping outside closes dialogs without confirming departure', async ({ browser }) => {
   const host = await enter(browser,'Ada')
   await expect(host.locator('#room-code')).not.toBeEmpty()
   for (const [button, dialog] of [['#help', '#rules'], ['#leave','#confirm']]) {
@@ -217,12 +217,12 @@ test('Il tocco fuori chiude i modali senza confermare l’uscita', async ({ brow
     await expect(host.locator(dialog)).toBeVisible()
     await host.touchscreen.tap(2, 2)
     await expect(host.locator(dialog)).toBeHidden()
-    await expect(host.getByRole('heading', { name: 'Stanza' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: 'Room' })).toBeVisible()
   }
   await host.close()
 })
 
-test('Manifest, cache e riapertura offline', async () => {
+test('Manifest, cache and offline startup', async () => {
   const context = await chromium.launchPersistentContext('', {executablePath: process.env.PWA_CHROMIUM_PATH || process.env.CHROMIUM_PATH})
   const page = context.pages()[0] || await context.newPage()
   await page.goto(process.env.GRAVITO_TEST_URL || 'http://127.0.0.1:5180/')
@@ -242,94 +242,99 @@ test('Manifest, cache e riapertura offline', async () => {
   await context.close()
 })
 
-test('Partita con Gravito IA, Master e spiegazioni', async ({ browser }) => {
+test('Game with GravitAI as Master and explanations', async ({ browser }) => {
   const mock = process.env.GRAVITO_TEST_AI_MOCK === '1' && !process.env.GRAVITO_TEST_URL
   const live = process.env.GRAVITO_TEST_LIVE_AI === '1' && !!process.env.GRAVITO_TEST_URL
   test.skip(!mock && !live, 'Requires the isolated mock runtime or explicit live acceptance')
   const rounds = live ? 1 : 2
   const pin = mock ? '01234567' : process.env.GRAVITO_AI_ACCESS_PIN
   if (!pin) throw new Error('Missing local AI access credential')
-  const host = await enter(browser, 'Ada IA Test')
-  await expect(host.getByText('Inizia allenamento')).toBeEnabled()
-  await host.getByRole('button', { name: 'Aggiungi IA' }).click()
-  const field = host.getByLabel('Codice di accesso IA')
+  const host = await enter(browser, 'Ada AI Test')
+  await expect(host.getByText('Start practice')).toBeEnabled()
+  await host.getByRole('button', { name: 'Add AI' }).click()
+  const field = host.getByLabel('AI access code')
   await expect(field).toHaveAttribute('inputmode', 'numeric')
   await expect(field).toHaveAttribute('pattern', '[0-9]{8}')
   await field.evaluate((input, value) => { (input as HTMLInputElement).value = value }, pin)
-  await host.getByRole('button', { name: 'Aggiungi', exact: true }).click()
-  await expect(host.getByText('Gravito IA', { exact: true })).toBeVisible()
-  await host.getByLabel('Turni').selectOption(String(rounds))
-  await host.getByRole('button', { name: 'Inizia partita' }).click()
+  await host.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(host.getByText('GravitAI', { exact: true })).toBeVisible()
+  await host.getByLabel('Rounds').selectOption(String(rounds))
+  await host.getByRole('button', { name: 'Start game' }).click()
   for (let turn = 1; turn <= rounds; turn++) {
-    await expect(host.locator('.master-badge')).toHaveText(turn === 1 ? 'Sei il Master' : 'Master · Gravito IA')
-    await host.getByRole('button', { name: 'Conferma', exact: true }).click()
-    await expect(host.getByRole('button', { name: 'Scopri carta 1' })).toBeVisible({ timeout: 22_000 })
+    await expect(host.locator('.master-badge')).toHaveText(turn === 1 ? 'You are the Master' : 'Master · GravitAI')
+    await host.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await expect(host.getByRole('button', { name: 'Reveal card 1' })).toBeVisible({ timeout: 22_000 })
     await expect(host.locator('#ai-explanation')).toBeHidden()
     const before = frames.get(host)!.map(frame => JSON.parse(frame).state)
       .filter(s => s?.turn === turn && s.phase === 'revealing')
     expect(before.every(s => s.revealed.length === 0)).toBe(true)
     for (const [step, position] of [1, 7, 2, 6, 3, 5, 4].entries()) {
-      await host.getByRole('button', { name: 'Scopri carta ' + position }).click()
+      await host.getByRole('button', { name: 'Reveal card ' + position }).click()
       await expect(host.locator('.is-revealed')).toHaveCount(2 * (step + 1))
-      await expect(host.locator('#ai-explanation')).toHaveText(/^Gravito IA · .+: .+/)
+      await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: .+/)
+      if (mock && turn === 1 && step === 0) {
+        await host.locator('#language').selectOption('it')
+        await expect(host.locator('#ai-explanation')).toHaveText(/^GravitAI · .+: Associazione di prova w[1-7]$/)
+        await host.locator('#language').selectOption('en')
+      }
       if (turn === 2 && step === 0) {
         const latest = await host.locator('#ai-explanation').innerText()
         await host.reload()
         await expect(host.locator('#ai-explanation')).toHaveText(latest)
-        await expect(host.locator('.is-master .board-player b')).toHaveText('Gravito IA')
+        await expect(host.locator('.is-master .board-player b')).toHaveText('GravitAI')
       }
     }
-    await expect(host.locator('.round-points')).toHaveText([/^\d+ punti$/, /^\d+ punti$/])
-    await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
-    if (turn < rounds) await host.getByRole('button', { name: 'Prossimo turno' }).click()
+    await expect(host.locator('.round-points')).toHaveText([/^\d+ points$/, /^\d+ points$/])
+    await host.getByRole('button', { name: 'Round summary' }).click()
+    if (turn < rounds) await host.getByRole('button', { name: 'Next round' }).click()
   }
-  await expect(host.locator('.round-outcome')).toHaveText(/^Punteggio totale · \d+$/)
+  await expect(host.locator('.round-outcome')).toHaveText(/^Total score · \d+$/)
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await expect(host.locator('h1')).toHaveText('Gravito')
   await host.close()
 })
 
-test('Allenamento individuale senza IA o classifica', async ({ browser }) => {
+test('Solo practice without AI or standings', async ({ browser }) => {
   const host = await enter(browser, 'Ada')
-  await host.getByLabel('Turni').selectOption('2')
-  await host.getByText('Inizia allenamento').click()
+  await host.getByLabel('Rounds').selectOption('2')
+  await host.getByText('Start practice').click()
   for (let turn = 1; turn <= 2; turn++) {
     await expect(host.locator('#ranking-open')).toBeHidden()
-    await host.getByRole('button', { name: 'Conferma', exact: true }).click()
+    await host.getByRole('button', { name: 'Confirm', exact: true }).click()
     if (turn === 1) {
-      await expect(host.getByText('Turno completato')).toBeVisible()
+      await expect(host.getByText('Round complete')).toBeVisible()
       await host.reload()
     }
-    await host.getByText(turn === 1 ? 'Prossimo turno' : 'Torna alla stanza').click()
+    await host.getByText(turn === 1 ? 'Next round' : 'Back to room').click()
   }
-  await expect(host.getByText('Inizia allenamento')).toBeEnabled()
+  await expect(host.getByText('Start practice')).toBeEnabled()
   await host.close()
 })
 
-test('Dieci giocatori, rientro offline e rotazione del Master', async ({ browser }) => {
+test('Ten players, offline recovery and Master rotation', async ({ browser }) => {
   const host = await enter(browser, 'Host')
   const code = await host.locator('#copy b').innerText()
-  await host.getByLabel('Turni').selectOption('2')
-  const firstGuest = await enter(browser, 'Giocatore 1', code)
+  await host.getByLabel('Rounds').selectOption('2')
+  const firstGuest = await enter(browser, 'Player 1', code)
   await expect(firstGuest.locator('#copy b')).toHaveText(code)
   const guests = [firstGuest, ...await Promise.all(Array.from({ length: 8 }, (_, i) =>
-    enter(browser, 'Giocatore ' + (i + 2), code)))]
-  const confirmOrder = (page: Page) => page.getByRole('button', { name: 'Conferma', exact: true })
+    enter(browser, 'Player ' + (i + 2), code)))]
+  const confirmOrder = (page: Page) => page.getByRole('button', { name: 'Confirm', exact: true })
   async function revealRound(master: Page) {
     for (const position of [1, 7, 2, 6, 3, 5, 4])
-      await master.getByRole('button', { name: 'Scopri carta ' + position }).click()
+      await master.getByRole('button', { name: 'Reveal card ' + position }).click()
   }
-  await expect(host.getByText('Giocatori (10)', { exact: true })).toBeVisible()
+  await expect(host.getByText('Players (10)', { exact: true })).toBeVisible()
 
-  await host.getByText('Inizia partita').click()
+  await host.getByText('Start game').click()
   await firstGuest.locator('#cards button').first().press('ArrowDown')
   const draft = await firstGuest.locator('#cards button').first().getAttribute('aria-label')
   await firstGuest.waitForFunction(() => !!navigator.serviceWorker.controller)
   await firstGuest.context().setOffline(true)
   await firstGuest.reload()
-  await expect(host.locator('#interrupt')).toContainText('Offline · Giocatore 1')
-  await expect(firstGuest.locator('#notice')).toContainText('Sei offline')
+  await expect(host.locator('#interrupt')).toContainText('Offline · Player 1')
+  await expect(firstGuest.locator('#notice')).toContainText('You are offline')
   await firstGuest.context().setOffline(false)
   await expect(firstGuest.getByRole('button', { name: draft!, exact: true })).toBeVisible({ timeout: 22000 })
   await expect(host.locator('#interrupt')).toBeEmpty()
@@ -338,23 +343,84 @@ test('Dieci giocatori, rientro offline e rotazione del Master', async ({ browser
   await Promise.all(players.map(page => confirmOrder(page).click()))
   await revealRound(host)
   for (const page of players) await expect(page.locator('.reveal-card.is-revealed')).toHaveCount(70)
-  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
-  await host.getByRole('button', { name: 'Prossimo turno' }).click()
+  await host.getByRole('button', { name: 'Round summary' }).click()
+  await host.getByRole('button', { name: 'Next round' }).click()
 
-  await expect(firstGuest.locator('main .master-badge')).toHaveText('Sei il Master')
+  await expect(firstGuest.locator('main .master-badge')).toHaveText('You are the Master')
   await Promise.all(guests.map(page => confirmOrder(page).click()))
-  await expect(firstGuest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await expect(firstGuest.getByText('Waiting for others')).toBeVisible()
   await host.reload()
   await expect(host.locator('#room-code')).toHaveText(code)
   await expect(confirmOrder(host)).toBeVisible({ timeout: 22000 })
-  await expect(firstGuest.getByText('Aspettiamo gli altri')).toBeVisible()
+  await expect(firstGuest.getByText('Waiting for others')).toBeVisible()
   await expect(host.locator('#interrupt')).toBeEmpty({ timeout: 22000 })
   await confirmOrder(host).click()
   await revealRound(firstGuest)
-  await host.getByRole('button', { name: 'Riepilogo del turno' }).click()
+  await host.getByRole('button', { name: 'Round summary' }).click()
   for (const page of players) {
     await expect(page.locator('main .ranking-list .person')).toHaveCount(10)
-    await expect(page.getByText('Classifica finale', { exact: true })).toBeVisible()
+    await expect(page.getByText('Final standings', { exact: true })).toBeVisible()
   }
   await Promise.all(players.map(page => page.close()))
+})
+
+test('Mixed-language rooms preserve cards, drafts and scores across language changes', async ({ browser }) => {
+  const host = await enter(browser, 'Ada')
+  const code = await host.locator('#copy b').innerText()
+  const guest = await enter(browser, 'Bruno', code)
+  await guest.locator('#language').selectOption('it')
+  await expect(guest.locator('html')).toHaveAttribute('lang', 'it')
+  await expect(guest.locator('h1')).toHaveText('Stanza')
+  await expect(host.locator('h1')).toHaveText('Room')
+  for (const width of [320, 375, 550, 768]) {
+    await guest.setViewportSize({ width, height: 740 })
+    expect(await guest.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await guest.setViewportSize({ width: 375, height: 740 })
+  await guest.getByRole('button', { name: 'Regolamento' }).click()
+  await expect(guest.locator('#rules')).toContainText('GravitAI')
+  await guest.getByText('Ho capito').click()
+  await host.getByText('Start game').click()
+  const cards = guest.locator('#cards button')
+  await expect(cards).toHaveCount(7)
+  const italian = await cards.allTextContents()
+  const poles = await guest.locator('.pole').allTextContents()
+  await cards.first().press('ArrowDown')
+  await guest.locator('#language').selectOption('en')
+  await expect(cards.nth(1)).toHaveAttribute('aria-label', /position 2$/)
+  await guest.locator('#language').selectOption('it')
+  await guest.reload()
+  await expect(cards.nth(1)).toHaveAttribute('aria-label', /posizione 2$/)
+  await expect(guest.locator('.pole')).toHaveText(poles)
+  await cards.nth(1).press('ArrowUp')
+  await guest.getByRole('button', { name: 'Conferma', exact: true }).click()
+  await host.getByRole('button', { name: 'Confirm', exact: true }).click()
+  for (const position of [1, 7, 2, 6, 3, 5, 4])
+    await host.getByRole('button', { name: 'Reveal card ' + position }).click()
+  await expect(guest.locator('.round-points')).toHaveText(['24 punti', '24 punti'])
+  const labels = italian.map(label => label.slice(1))
+  await expect(guest.locator('.is-master .card-front')).toHaveText(labels)
+  await host.getByRole('button', { name: 'Round summary' }).click()
+  await guest.locator('#pair-open').click()
+  await expect(guest.locator('#pair-title')).toHaveText('Confronto della coppia')
+  await expect(guest.locator('.pair-board').first().locator('li')).toHaveText(labels)
+  await guest.close()
+  await host.close()
+})
+
+test('Italian browser defaults and validation follow the selected language', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'it-IT', viewport: { width: 320, height: 640 } })
+  await page.goto('./')
+  await expect(page.locator('#language')).toHaveValue('it')
+  await page.getByRole('button', { name: 'Crea una stanza', exact: true }).click()
+  const validation = () => page.locator('#name').evaluate(el => (el as HTMLInputElement).validationMessage)
+  expect(await validation()).toBe('Inserisci il tuo nome.')
+  await page.locator('#name').fill('Ada')
+  await page.locator('#language').selectOption('en')
+  await expect(page.locator('#name')).toHaveValue('Ada')
+  await page.reload()
+  await expect(page.locator('#language')).toHaveValue('en')
+  await page.getByRole('button', { name: 'Create a room', exact: true }).click()
+  expect(await validation()).toBe('Enter your name.')
+  await page.close()
 })

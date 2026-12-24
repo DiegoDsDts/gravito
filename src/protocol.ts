@@ -18,6 +18,7 @@ export interface RevealedWord {
   word: string
   positions: Record<string, number>
   aiExplanation?: string
+  aiExplanationIt?: string
 }
 
 export interface State {

@@ -1,3 +1,6 @@
+import { languagePicker, localizePage } from './localize'
+import { cardLabel } from './cards'
+import { language, setLanguage, t, translateMessage } from './i18n'
 import './style.css'
 import logo from './logo.svg?raw'
 import { Room } from './network'
@@ -6,18 +9,17 @@ import { RoundBoards } from './round-boards'
 import { closestPair, compareNames, rankingFor } from './scoring'
 import { rankingMarkup } from './ranking'
 import { colorForGap } from './card-colors'
-import { escape } from './markup'
+import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
 import { validName, type State, type Player } from './protocol'
 
-const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const main = $('main')
 function codePairs(code: string) {
   return (code.match(/.{1,2}/g) ?? []).map(pair => `<span>${escape(pair)}</span>`).join('')
 }
-const confirmLabel = `Conferma <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+const confirmLabel = () => `${t('Confirm')} <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>`
-const offline = 'Sei offline. Per giocare con gli altri serve una connessione a Internet.'
+const offline = 'You are offline. You need an internet connection to play with others.' as const
 let room: Room | undefined
 let currentState: State | undefined
 let displayName = sessionStorage.getItem('name') || ''
@@ -26,10 +28,11 @@ let notice = ''
 let boardId = ''
 let order: string[] = []
 let pending = false
+let redraw: () => void
 
 function message(text: string) {
   notice = text
-  $('#notice').textContent = navigator.onLine ? text : offline
+  $('#notice').textContent = translateMessage(navigator.onLine ? text : offline)
 }
 
 function show(html: string) {
@@ -38,7 +41,7 @@ function show(html: string) {
 }
 function header() {
   $('#brand').innerHTML = room ? logo + 'Gravito' :
-    '<span class="status">' + (navigator.onLine ? 'Online' : 'Offline') + '</span>'
+    `<span class="status">` + (navigator.onLine ? 'Online' : 'Offline') + `</span>`
   const copy = $('#room-code')
   copy.hidden = !room
   copy.innerHTML = codePairs(room?.code ?? '')
@@ -47,6 +50,7 @@ function header() {
 }
 
 function home(error = '', joining = false) {
+  redraw = () => home(notice, joining)
   room?.disconnect()
   room = undefined
   updateRanking(undefined)
@@ -58,19 +62,19 @@ function home(error = '', joining = false) {
   show(`<section class="home">
     <div class="identity">${logo}<h1>Gravito</h1></div>
     <form id="enter">
-      <label for="name">Il tuo nome</label>
-      <input id="name" maxlength="18" autocomplete="nickname" placeholder="Inserisci il tuo nome" value="${escape(displayName)}" required>
-      ${joining ? `<label for="code">Codice stanza</label>
-        <input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="564192" title="Inserisci sei cifre" required value="${escape(code)}">
-        <button class="primary">Entra nella stanza</button>
-        <button type="button" class="back">Indietro</button>` :
-        `<button class="primary"><span class="plus" aria-hidden="true"></span>Crea una stanza</button>
-        <div class="divider">oppure</div>
-        <button type="button" class="outline" id="join"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg>Entra con codice</button>`}
+      <label for="name">${t('Your name')}</label>
+      <input id="name" maxlength="18" autocomplete="nickname" placeholder="${t('Enter your name')}" value="${escape(displayName)}" required>
+      ${joining ? `<label for="code">${t('Room code')}</label>
+        <input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="564192" title="${t('Enter six digits')}" required value="${escape(code)}">
+        <button class="primary">${t('Join room')}</button>
+        <button type="button" class="back">${t('Back')}</button>` :
+        `<button class="primary"><span class="plus" aria-hidden="true"></span>${t('Create a room')}</button>
+        <div class="divider">${t('or')}</div>
+        <button type="button" class="outline" id="join"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg>${t('Join with code')}</button>`}
     </form>
   </section>`)
   const name = $<HTMLInputElement>('#name')
-  name.oninput = () => { displayName = name.value; name.setCustomValidity('') }
+  name.oninput = () => { displayName = name.value }
   if (joining) {
     const field = $<HTMLInputElement>('#code')
     field.oninput = () => {
@@ -87,7 +91,7 @@ function home(error = '', joining = false) {
     event.preventDefault()
     if (!navigator.onLine) return message('')
     if (!validName(name.value)) {
-      name.setCustomValidity('Inserisci il tuo nome.')
+      name.setCustomValidity(t('Enter your name.'))
       return void name.reportValidity()
     }
     displayName = name.value.trim()
@@ -114,15 +118,21 @@ function connect(saved?: SavedRoom) {
   }, saved)
   message('')
   header()
-  show('<section><h2>Connessione in corso…</h2><button class="back">Annulla</button></section>')
-  $('.back').onclick = exitRoom
+  showConnecting()
   room.open()
 }
 
+function showConnecting() {
+  redraw = showConnecting
+  show(`<section><h2>${t('Connecting…')}</h2><button class="back">${t('Cancel')}</button></section>`)
+  $('.back').onclick = exitRoom
+}
+
 function retryRoom(saved: SavedRoom, reason: string) {
+  redraw = () => retryRoom(saved, reason)
   message(reason)
-  show(`<section class="panel"><h2>Rientra nella stanza <span class="code-pairs">${codePairs(saved.code)}</span></h2>
-    <button class="primary">Riconnetti</button><button class="back">Esci dalla stanza</button></section>`)
+  show(`<section class="panel"><h2>${t('Rejoin room')} <span class="code-pairs">${codePairs(saved.code)}</span></h2>
+    <button class="primary">${t('Reconnect')}</button><button class="back">${t('Leave room')}</button></section>`)
   $('main .primary').onclick = () => connect(saved)
   $('.back').onclick = exitRoom
 }
@@ -137,10 +147,10 @@ async function copyCode() {
   if (!room) return
   try {
     await navigator.clipboard.writeText(room.code)
-    message('Codice copiato.')
-    setTimeout(() => { if (notice === 'Codice copiato.') message('') }, 1800)
+    message('Code copied.')
+    setTimeout(() => { if (notice === 'Code copied.') message('') }, 1800)
   } catch {
-    message('Comunica il codice a voce o copialo manualmente.')
+    message('Read the code aloud or copy it manually.')
   }
 }
 
@@ -159,29 +169,33 @@ function lobby(s: State, me: string) {
   const bot = s.players.find(p => p.ai)
   const solo = s.players.length === 1
   const canStart = s.players.every(p => p.online) && (!bot || s.aiAvailable)
-  const poleMode = s.randomPoles ? 'Due poli estratti separatamente' : 'Coppie classiche'
+  let hint = ''
+  if (!host) hint = t('The host will start the game.')
+  else if (bot && !s.aiAvailable) hint = t('GravitAI is unavailable. You can remove it from the room.')
+  else if (!canStart) hint = t('Waiting for the other players…')
+  else if (solo) hint = t('Solo practice without scoring.')
+  const poleMode = s.randomPoles ? t('Two poles drawn separately') : t('Classic pairs')
   show(`<section class="panel">
-    <h1>Stanza</h1>
-    <p class="muted">Condividi il codice con gli altri giocatori</p>
-    <button id="copy" aria-label="Copia codice"><b class="code-pairs">${codePairs(room!.code)}</b>
+    <h1>${t('Room')}</h1>
+    <p class="muted">${t('Share the code with the other players')}</p>
+    <button id="copy" aria-label="${t('Copy code')}"><b class="code-pairs">${codePairs(room!.code)}</b>
       <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg></button>
-    <div class="row"><b>Giocatori (${s.players.length})</b>
-      <label>Turni ${host ? `<select id="round-count" aria-label="Turni">${Array.from({ length: 30 }, (_, i) =>
+    <div class="row"><b>${t('Players')} (${s.players.length})</b>
+      <label>${t('Rounds')} ${host ? `<select id="round-count" aria-label="${t('Rounds')}">${Array.from({ length: 30 }, (_, i) =>
         `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
     ${s.players.map((p, i) => `<div class="row person">
-      <span>${escape(p.name)}${p.id === me ? ' (tu)' : ''}</span>
-      ${p.ai ? host ? '<button id="ai-remove">Rimuovi IA</button>' : '<small>IA</small>' :
-        !p.online && host ? `<button data-remove="${p.id}">Rimuovi</button>` :
+      <span>${escape(p.name)}${p.id === me ? t(' (you)') : ''}</span>
+      ${p.ai ? host ? `<button id="ai-remove">${t('Remove AI')}</button>` : `<small>AI</small>` :
+        !p.online && host ? `<button data-remove="${p.id}">${t('Remove')}</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
       </div>`).join('')}
     ${host ? `<label class="row pole-option">
-      <span><span id="pole-option-label">Poli casuali</span> <small id="pole-mode">${poleMode}</small></span>
+      <span><span id="pole-option-label">${t('Random poles')}</span> <small id="pole-mode">${poleMode}</small></span>
       <input type="checkbox" id="random-poles" role="switch" aria-labelledby="pole-option-label" aria-describedby="pole-mode" ${s.randomPoles ? 'checked' : ''}>
     </label>` : `<p class="muted">${poleMode}</p>`}
-    ${host && s.aiAvailable && !bot && s.players.length < 20 ? '<button type="button" class="outline" id="ai-add">Aggiungi IA</button>' : ''}
-    ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? 'Inizia allenamento' : 'Inizia partita'}</button>` : ''}
-    <p class="muted">${host ? canStart ? (solo ? 'Da solo, senza punteggio.' : '') : bot && !s.aiAvailable ? 'Gravito IA non è disponibile. Puoi rimuoverla dalla stanza.' :
-      'In attesa degli altri giocatori…' : 'L’host avvierà la partita.'}</p>
+    ${host && s.aiAvailable && !bot && s.players.length < 20 ? `<button type="button" class="outline" id="ai-add">${t('Add AI')}</button>` : ''}
+    ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? t('Start practice') : t('Start game')}</button>` : ''}
+    <p class="muted">${hint}</p>
   </section>`)
   $('#copy').onclick = copyCode
   if (host) {
@@ -199,7 +213,7 @@ function lobby(s: State, me: string) {
 }
 
 function sorting(s: State, self: Player, master: Player) {
-  const role = s.players.length === 1 ? 'Allenamento' : `<strong class="master-badge">${self === master ? 'Sei il Master' : 'Master · ' + escape(master.name)}</strong>`
+  const role = s.players.length === 1 ? t('Practice') : `<strong class="master-badge">${self === master ? t('You are the Master') : 'Master · ' + escape(master.name)}</strong>`
   const fresh = boardId !== s.roundId
   if (fresh) {
     boardId = s.roundId
@@ -209,8 +223,8 @@ function sorting(s: State, self: Player, master: Player) {
   if (self.ready) {
     const waiting = s.players.filter(p => !p.ready)
     if (fresh || !main.querySelector('.waiting')) {
-      show(`<section class="panel waiting">${logo}<p class="tag">Turno ${s.turn} di ${s.rounds}</p>
-        <h2>Aspettiamo gli altri</h2>
+      show(`<section class="panel waiting">${logo}<p class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</p>
+        <h2>${t('Waiting for others')}</h2>
         ${role}
         <div id="waiting-players"></div><div id="interrupt"></div>
       </section>`)
@@ -222,30 +236,36 @@ function sorting(s: State, self: Player, master: Player) {
   // Other players' confirmations must not replace a board under the pointer.
   if (!fresh && main.querySelector('#cards')) return
   show(`<section class="board">
-    <div class="row"><span class="tag">Turno ${s.turn} di ${s.rounds}</span>
+    <div class="row"><span class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</span>
     ${role}</div>
-    <p class="muted">Trascina le parole verso il polo più vicino.</p>
-    <div class="pole">${escape(s.poles[0])}</div>
-    <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(word)}<i aria-hidden="true"></i></button>`).join('')}</div>
-    <div class="pole bottom">${escape(s.poles[1])}</div>
+    <p class="muted">${t('Drag each word toward the pole you associate it with most.')}</p>
+    <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
+    <div id="cards">${order.map(word => `<button aria-pressed="false"><span></span>${escape(cardLabel(word))}<i aria-hidden="true"></i></button>`).join('')}</div>
+    <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
     <div class="sr" id="position" aria-live="polite"></div>
-    <button class="primary confirm-order">${confirmLabel}</button>
+    <button class="primary confirm-order">${confirmLabel()}</button>
     <div id="interrupt"></div>
   </section>`)
   sortable($('#cards'), order, () => saveOrder(s.roundId, order))
   const submit = $<HTMLButtonElement>('main .primary')
+  if (pending) {
+    submit.disabled = true
+    submit.textContent = t('Sending…')
+  }
   submit.onclick = () => {
     if (pending) return
     pending = true
     submit.disabled = true
-    submit.textContent = 'Invio…'
+    submit.textContent = t('Sending…')
     saveOrder(boardId, order)
     room?.submit(boardId, [...order])
     setTimeout(() => {
-      if (!submit.isConnected) return
+      if (s.roundId !== boardId) return
       pending = false
-      submit.disabled = false
-      submit.innerHTML = confirmLabel
+      const button = main.querySelector<HTMLButtonElement>('.confirm-order')
+      if (!button) return
+      button.disabled = false
+      button.innerHTML = confirmLabel()
     }, 5000)
   }
 }
@@ -255,11 +275,11 @@ let roundBoards: RoundBoards | undefined
 function roundReview(s: State, me: string) {
   if (roundBoards?.roundId !== s.roundId || !roundBoards.root.isConnected) {
     show(`<section class="results">
-      <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
-      <h2 id="review-title">Scoprite le carte</h2>
-      <div class="pole">${escape(s.poles[0])}</div>
-      <div class="reveal-boards" tabindex="0" role="region" aria-label="Plance del turno"></div>
-      <div class="pole bottom">${escape(s.poles[1])}</div>
+      <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
+      <h2 id="review-title">${t('Reveal the cards')}</h2>
+      <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
+      <div class="reveal-boards" tabindex="0" role="region" aria-label="${t('Round boards')}"></div>
+      <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
       <div id="ai-explanation" aria-live="polite" hidden></div>
       <div id="recap-controls"></div>
       <div id="interrupt"></div>
@@ -271,17 +291,18 @@ function roundReview(s: State, me: string) {
   roundBoards.update(s, me === s.master || (aiMaster && !!room?.hosting))
   const last = s.revealed?.at(-1)
   const explanation = $('#ai-explanation')
-  const text = last?.aiExplanation ? `Gravito IA · ${last.word}: ${last.aiExplanation}` : ''
+  const association = language === 'it' ? last?.aiExplanationIt ?? last?.aiExplanation : last?.aiExplanation
+  const text = last && association ? `GravitAI · ${cardLabel(last.word)}: ${association}` : ''
   explanation.hidden = !text
   if (explanation.textContent !== text) explanation.textContent = text
   if (s.phase !== 'results') return
 
-  $('#review-title').textContent = 'Risultati del turno'
+  $('#review-title').textContent = t('Round results')
   if (room!.hosting) {
-    $('#recap-controls').innerHTML = '<button class="primary">Riepilogo del turno</button>'
+    $('#recap-controls').innerHTML = `<button class="primary">${t('Round summary')}</button>`
     $('#recap-controls button').onclick = () => room?.showSummary(s.roundId)
   } else {
-    $('#recap-controls').innerHTML = '<p class="muted">In attesa dell’host…</p>'
+    $('#recap-controls').innerHTML = `<p class="muted">${t('Waiting for the host…')}</p>`
   }
 }
 
@@ -290,28 +311,28 @@ function roundSummary(s: State) {
   const aiDisabled = !s.aiAvailable && s.players.some(p => p.ai)
   const ranking = rankingFor(s)
   const winners = ranking.filter(p => p.points === ranking[0].points)
-  const outcome = s.players.length === 2 ? 'Punteggio totale · ' + ranking[0].points :
-    (winners.length > 1 ? 'Parità · ' : 'Vince ') + winners.map(p => escape(p.name)).join(', ')
+  const outcome = s.players.length === 2 ? t('Total score · ') + ranking[0].points :
+    (winners.length > 1 ? t('Tie · ') : t('Winner · ')) + winners.map(p => escape(p.name)).join(', ')
   const pair = closestPair(s.results)
   const pairPlayers = pair?.ids.map(id => s.players.find(p => p.id === id)!)
     .sort((a, b) => compareNames(a.name, b.name)) ?? []
   show(`<section class="panel round-summary">
-    <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
-    <h2 id="summary-title">Riepilogo del turno</h2>
+    <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
+    <h2 id="summary-title">${t('Round summary')}</h2>
     ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
-      <strong>Coppia più affine del turno</strong>
-      <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(' e ')}</span>
-      <span class="muted">${pair.points} punti di affinità</span>
-      <span class="affinity-action">Confronta le parole →</span>
+      <strong>${t('Closest pair this round')}</strong>
+      <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(t(' and '))}</span>
+      <span class="muted">${pair.points} ${t('match points')}</span>
+      <span class="affinity-action">${t('Compare words →')}</span>
     </button>` : `<div class="affinity">
-      <h3>Coppia più affine del turno</h3>
-      <p>Nessuna coppia è stata più affine delle altre.</p>
+      <h3>${t('Closest pair this round')}</h3>
+      <p>${t('No single pair was the closest match.')}</p>
     </div>`}
     ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
-    <div class="row"><b>${end ? 'Classifica finale' : 'Classifica'}</b><small>Punti totali</small></div>
+    <div class="row"><b>${end ? t('Final standings') : t('Standings')}</b><small>${t('Total points')}</small></div>
     ${rankingMarkup(ranking)}
-    ${room!.hosting ? `<button class="primary" ${!end && (s.players.some(p => !p.online) || aiDisabled) ? 'disabled' : ''}>${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>`
-      : '<p class="muted">In attesa dell’host…</p>'}
+    ${room!.hosting ? `<button class="primary" ${!end && (s.players.some(p => !p.online) || aiDisabled) ? 'disabled' : ''}>${end ? t('Back to room') : t('Next round')}</button>`
+      : `<p class="muted">${t('Waiting for the host…')}</p>`}
     <div id="interrupt"></div>
   </section>`)
   if (pair) $('#pair-open').onclick = () => showPairComparison(s, pairPlayers)
@@ -321,7 +342,7 @@ function roundSummary(s: State) {
 function showPairComparison(state: State, players: Player[]) {
   const dialog = $<HTMLDialogElement>('#pair-dialog')
   dialog.dataset.roundId = state.roundId
-  $('#pair-content').innerHTML = `<div class="pole">${escape(state.poles[0])}</div>
+  $('#pair-content').innerHTML = `<div class="pole">${escape(cardLabel(state.poles[0]))}</div>
     <div class="pair-boards">
       ${players.map((player, index) => {
         const { order } = state.results.find(result => result.id === player.id)!
@@ -330,12 +351,12 @@ function showPairComparison(state: State, players: Player[]) {
           <h3>${escape(player.name)}</h3>
           <ol class="board-cards">${order.map((word, position) => {
             const gap = Math.abs(position - otherOrder.indexOf(word))
-            return `<li style="background-color:${colorForGap(gap)}">${escape(word)}</li>`
+            return `<li style="background-color:${colorForGap(gap)}">${escape(cardLabel(word))}</li>`
           }).join('')}</ol>
         </section>`
       }).join('')}
     </div>
-    <div class="pole bottom">${escape(state.poles[1])}</div>`
+    <div class="pole bottom">${escape(cardLabel(state.poles[1]))}</div>`
   dialog.showModal()
 }
 
@@ -351,14 +372,19 @@ function updateRanking(state: State | undefined) {
 function trainingSummary(s: State) {
   const end = s.turn === s.rounds
   show(`<section class="panel">
-    <div class="tag">Turno ${s.turn} di ${s.rounds}</div>
-    <h2>${end ? 'Allenamento completato' : 'Turno completato'}</h2>
-    <button class="primary">${end ? 'Torna alla stanza' : 'Prossimo turno'}</button>
+    <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
+    <h2>${end ? t('Practice complete') : t('Round complete')}</h2>
+    <button class="primary">${end ? t('Back to room') : t('Next round')}</button>
   </section>`)
   $('main .primary').onclick = () => end ? room?.reset() : room?.next()
 }
 
 function render(state: State, me: string) {
+  redraw = () => {
+    // Rebuild translated markup without changing the socket, round or private order.
+    main.replaceChildren()
+    render(state, me)
+  }
   updateRanking(state)
   const pairDialog = $<HTMLDialogElement>('#pair-dialog')
   if (pairDialog.open && pairDialog.dataset.roundId !== state.roundId) pairDialog.close()
@@ -377,26 +403,30 @@ function render(state: State, me: string) {
   else roundReview(state, me)
   const absent = state.players.filter(p => !p.online)
   const interrupt = $('#interrupt')
-  interrupt.innerHTML = absent.length ? `<p>Offline · ${absent.map(p => escape(p.name)).join(', ')}</p>` : ''
+  let controls = absent.length ? `<p>Offline · ${absent.map(p => escape(p.name)).join(', ')}</p>` : ''
   const host = room?.hosting
   const aiStatus = state.aiStatus
   const aiDisabled = !state.aiAvailable && state.players.some(p => p.ai)
-  if (aiStatus) interrupt.innerHTML += `<p role="status">${escape(aiStatus.message)}</p>`
-  if (host && state.phase === 'sorting' && aiStatus) {
-    interrupt.innerHTML += `${aiStatus.canRetry ? '<button id="ai-retry">Riprova IA</button>' : ''}
-      <button id="ai-abandon">Ricomincia senza IA</button>`
+  if (aiStatus) controls += `<p role="status">${escape(translateMessage(aiStatus.message))}</p>`
+  const showRecovery = host && state.phase === 'sorting' && aiStatus
+  if (showRecovery) {
+    controls += `${aiStatus.canRetry ? `<button id="ai-retry">${t('Retry AI')}</button>` : ''}
+      <button id="ai-abandon">${t('Restart without AI')}</button>`
+  }
+  interrupt.innerHTML = controls
+  if (showRecovery) {
     if (aiStatus.canRetry) $('#ai-retry').onclick = () => room?.manageAI('ai-retry')
-    $('#ai-abandon').onclick = () => confirmAction('Ricominciare senza IA?',
-      'I punteggi verranno azzerati. I giocatori connessi torneranno nella stanza.',
-      'Ricomincia', () => room?.manageAI('ai-abandon'))
+    $('#ai-abandon').onclick = () => confirmAction(t('Restart without AI?'),
+      t('Scores will reset. Connected players will return to the room.'),
+      t('Restart'), () => room?.manageAI('ai-abandon'))
   }
   if (host && ((absent.length && !(state.phase === 'results' && state.turn === state.rounds)) ||
     (aiDisabled && state.phase === 'results' && state.summaryShown && state.turn < state.rounds))) {
     const button = document.createElement('button')
-    button.textContent = 'Interrompi partita'
-    button.onclick = () => confirmAction('Interrompere la partita?',
-      'I punteggi verranno azzerati. I giocatori connessi torneranno nella stanza.',
-      'Interrompi', () => room?.reset())
+    button.textContent = t('Stop game')
+    button.onclick = () => confirmAction(t('Stop the game?'),
+      t('Scores will reset. Connected players will return to the room.'),
+      t('Stop'), () => room?.reset())
     interrupt.append(button)
   }
 }
@@ -409,7 +439,7 @@ $<HTMLFormElement>('#ai-form').onsubmit = event => {
   room?.addAI(aiPin.value)
   aiDialog.close()
 }
-aiDialog.onclose = () => { aiPin.value = '' }
+aiDialog.onclose = () => { aiPin.value = ''; aiPin.setCustomValidity('') }
 
 $('#ranking-open').onclick = () => {
   if (!currentState) return
@@ -417,8 +447,8 @@ $('#ranking-open').onclick = () => {
   $<HTMLDialogElement>('#ranking-dialog').showModal()
 }
 $('#help').onclick = () => $<HTMLDialogElement>('#rules').showModal()
-$('#leave').onclick = () => confirmAction('Uscire dalla stanza?', room?.hosting ?
-  'Sei l’host. La stanza verrà chiusa per tutti.' : 'Lascerai la partita in corso.', 'Esci', exitRoom)
+$('#leave').onclick = () => confirmAction(t('Leave the room?'), room?.hosting ?
+  t('You are the host. The room will close for everyone.') : t('You will leave the current game.'), t('Leave'), exitRoom)
 $('#room-code').onclick = copyCode
 for (const dialog of document.querySelectorAll('dialog')) {
   const outside = (event: MouseEvent) => {
@@ -444,10 +474,18 @@ window.onpagehide = () => room?.disconnect()
 window.onpageshow = event => {
   if (event.persisted && room) location.reload()
 }
+languagePicker.onchange = () => {
+  setLanguage(languagePicker.value === 'it' ? 'it' : 'en')
+  localizePage()
+  message(notice)
+  redraw()
+}
+localizePage()
+
 const previousRoom = savedRoom()
 if (previousRoom) connect(previousRoom)
 else home()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', { updateViaCache: 'none' })
-    .catch(() => message('Avvio offline non disponibile su questo dispositivo.'))
+    .catch(() => message('Offline startup is unavailable on this device.'))
 }

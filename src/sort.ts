@@ -1,8 +1,13 @@
+import { cardLabel } from './cards'
+import { t } from './i18n'
 // Each card keeps its original layout slot. Only compositor transforms change
 // during a drag, so a second move can interrupt an in-flight transition.
 export function sortable(list: HTMLElement, order: string[], changed: () => void) {
   const cards = Array.from(list.querySelectorAll('button'))
   const status = document.querySelector<HTMLElement>('#position')!
+  const labels = cards.map(card => card.querySelector('span')!)
+  const positions = cards.map(() => -1)
+  const last = cards.length - 1
   const original = [...order]
   let active: HTMLButtonElement | undefined
   let pointer: number | undefined
@@ -18,21 +23,27 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
       const index = order.indexOf(original[i])
       const offset = card === active && pointer !== undefined ? y - start : (index - i) * step
       card.style.transform = 'translate3d(0,' + offset + 'px,0)'
-      card.querySelector('span')!.textContent = String(index + 1)
-      card.setAttribute('aria-label', original[i] + ', posizione ' + (index + 1))
+      if (positions[i] === index) return
+      positions[i] = index
+      labels[i].textContent = String(index + 1)
+      card.setAttribute('aria-label', cardLabel(original[i]) + ', ' + t('position') + ' ' + (index + 1))
     })
   }
   function move(index: number) {
-    const target = Math.max(0, Math.min(6, index))
+    const previousSlot = slot
+    const target = Math.max(0, Math.min(last, index))
     if (slot !== target) {
       order.splice(target, 0, order.splice(slot, 1)[0])
       slot = target
-      status.textContent = order[slot] + ', posizione ' + (slot + 1)
+      status.textContent = cardLabel(order[slot]) + ', ' + t('position') + ' ' + (slot + 1)
     }
-    paint()
+    if (pointer !== undefined && slot === previousSlot) {
+      // Between slot changes only the dragged card moves.
+      active!.style.transform = 'translate3d(0,' + (y - start) + 'px,0)'
+    } else paint()
   }
   function begin(card: HTMLButtonElement) {
-    step = (cards[6].offsetTop - cards[0].offsetTop) / 6
+    step = (cards[last].offsetTop - cards[0].offsetTop) / last
     snapshot = [...order]
     active = card
     slot = order.indexOf(original[cards.indexOf(card)])
@@ -41,13 +52,13 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
   }
   function follow() {
     const i = cards.indexOf(active!)
-    y = Math.max(start - i * step, Math.min(y, start + (6 - i) * step))
+    y = Math.max(start - i * step, Math.min(y, start + (last - i) * step))
     move(i + Math.round((y - start) / step))
   }
   function finish(cancel = false) {
     if (!active) return
     cancelAnimationFrame(frame)
-    if (cancel) order.splice(0, 7, ...snapshot)
+    if (cancel) order.splice(0, order.length, ...snapshot)
     const card = active
     active = undefined
     if (pointer !== undefined && card.hasPointerCapture(pointer)) card.releasePointerCapture(pointer)
@@ -100,7 +111,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
   })
   const resize = new ResizeObserver(() => {
     if (!list.isConnected) return resize.disconnect()
-    step = (cards[6].offsetTop - cards[0].offsetTop) / 6
+    step = (cards[last].offsetTop - cards[0].offsetTop) / last
     paint()
   })
   resize.observe(list)

@@ -1,6 +1,12 @@
 import { validName, type State, type Player } from './protocol'
 import { nextReveals } from './reveal-order'
-import { distance } from './scoring'
+import { compareNames, distance } from './scoring'
+
+const comparePlayerNames = new Intl.Collator('en', { sensitivity: 'base' }).compare
+
+export function samePlayerName(a: string, b: string) {
+  return comparePlayerNames(a.trim(), b.trim()) === 0
+}
 
 export interface Deck {
   words: string[]
@@ -36,10 +42,10 @@ export class Game {
 
   join(name: string) {
     const { phase, players } = this.state
-    if (phase !== 'lobby') throw new Error('Partita già iniziata. Aspetta la prossima.')
-    if (!validName(name)) throw new Error('Nome non valido.')
-    if (players.some(p => !p.name.localeCompare(name.trim(), 'it', { sensitivity: 'base' })))
-      throw new Error('Nome già in uso. Scegline un altro.')
+    if (phase !== 'lobby') throw new Error('The game has already started. Wait for the next one.')
+    if (!validName(name)) throw new Error('Invalid name.')
+    if (players.some(p => samePlayerName(p.name, name)))
+      throw new Error('Name already taken. Choose another.')
     const p = player(name)
     players.push(p)
     return p
@@ -63,7 +69,7 @@ export class Game {
     const poles = this.drawPoles()
     const pool = this.deck.words.filter(word => !poles.includes(word))
     const words = Array.from({ length: 7 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
-    words.sort((a, b) => a.localeCompare(b, 'it'))
+    words.sort(compareNames)
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
@@ -117,8 +123,9 @@ export class Game {
       const order = this.orders.get(id)!
       return { id, order, distance: distance(order, reference) }
     })
-    results.find(r => r.id === s.master)!.distance =
-      Math.min(...results.filter(r => r.id !== s.master).map(r => r.distance))
+    const master = results.find(r => r.id === s.master)!
+    master.distance = results.reduce((best, result) =>
+      result === master ? best : Math.min(best, result.distance), Infinity)
     s.players.forEach((p, i) => p.total += results[i].distance)
     s.results = results
     s.phase = 'results'

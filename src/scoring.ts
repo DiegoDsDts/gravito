@@ -1,9 +1,7 @@
 import type { Result, State } from './protocol'
 
 const maxRoundPoints = 24
-const italianNames = new Intl.Collator('it')
-
-export const compareNames = italianNames.compare
+export const compareNames = new Intl.Collator('en').compare
 
 export function pointsFromDistance(distance: number, completedTurns = 1): number {
   return maxRoundPoints * completedTurns - distance
@@ -25,7 +23,8 @@ export function closestPair(results: Result[]) {
   let best: { ids: [string, string], points: number } | undefined
   let tied = false
   for (const [i, first] of results.entries()) {
-    for (const second of results.slice(i + 1)) {
+    for (let j = i + 1; j < results.length; j++) {
+      const second = results[j]
       const points = pointsFromDistance(distance(first.order, second.order))
       if (!best || points > best.points) {
         best = { ids: [first.id, second.id], points }
