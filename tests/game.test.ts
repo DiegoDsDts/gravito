@@ -14,7 +14,7 @@ test('Both languages identify the same cards, including shared words and poles',
   const csv = (name: string) => readFileSync('src/data/' + name + '.csv', 'utf8')
   const { words, pairs } = readDeck(csv('words'), csv('poles'))
   assert.equal(words.length, 704)
-  assert.equal(pairs.length, 220)
+  assert.equal(pairs.length, 350)
   const labels = new Map<string, string>()
   for (const card of [...words, ...pairs.flat()]) {
     assert.equal(card.length, 2)

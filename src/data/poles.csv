@@ -1,12 +1,12 @@
 top_en,top_it,bottom_en,bottom_it
 A shelter,Un rifugio,A trap,Una trappola
-Childhood,L’infanzia,Power,Il potere
+Childhood,L’infanzia,Old age,La vecchiaia
 A maze,Un labirinto,A horizon,Un orizzonte
 Chance,Il caso,Willpower,La volontà
 Serenity,La serenità,Euphoria,L’euforia
 A mirror,Uno specchio,A window,Una finestra
-The past,Il passato,Hope,La speranza
-A telescope,Un telescopio,A root,Una radice
+The past,Il passato,The future,Il futuro
+A telescope,Un telescopio,A microscope,Un microscopio
 Curiosity,La curiosità,Indifference,L’indifferenza
 A caress,Una carezza,An earthquake,Un terremoto
 A child,Un bambino,An army,Un esercito
@@ -14,29 +14,29 @@ A garden,Un giardino,A factory,Una fabbrica
 Freedom,La libertà,Belonging,L’appartenenza
 A dream,Un sogno,A contract,Un contratto
 A party,Una festa,A funeral,Un funerale
-A prayer,Una preghiera,A bet,Una scommessa
-Silence,Il silenzio,Power,Il potere
+A prayer,Una preghiera,A curse,Una maledizione
+Silence,Il silenzio,A scream,Un urlo
 A desert,Un deserto,A metropolis,Una metropoli
 The revolution,La rivoluzione,Tradition,La tradizione
-A hug,Un abbraccio,A crown,Una corona
-Paradise,Il paradiso,A supermarket,Un supermercato
+A hug,Un abbraccio,A slap,Uno schiaffo
+Paradise,Il paradiso,Hell,L’inferno
 A library,Una biblioteca,A nightclub,Una discoteca
 A volcano,Un vulcano,A glacier,Un ghiacciaio
-A cradle,Una culla,A court,Un tribunale
+A cradle,Una culla,A deathbed,Un letto di morte
 A bridge,Un ponte,A wall,Un muro
 A feather,Una piuma,A hammer,Un martello
-A river,Un fiume,A fortress,Una fortezza
+A river,Un fiume,A frozen lake,Un lago ghiacciato
 A medicine,Una medicina,A drug,Una droga
 A gift,Un regalo,A debt,Un debito
 A poem,Una poesia,An equation,Un’equazione
 A clown,Un clown,A judge,Un giudice
-A compass,Una bussola,A chain,Una catena
+A compass,Una bussola,Fog,La nebbia
 A bonfire,Un falò,A refrigerator,Un frigorifero
 A beach,Una spiaggia,An office,Un ufficio
 A promise,Una promessa,A threat,Una minaccia
 An island,Un’isola,A town square,Una piazza
-Hunger,La fame,Vanity,La vanità
-A secret,Un segreto,Applause,Un applauso
+Hunger,La fame,Satiety,La sazietà
+A secret,Un segreto,A front-page headline,Un titolo in prima pagina
 A wood,Un bosco,An airport,Un aeroporto
 A lullaby,Una ninna nanna,An alarm siren,Una sirena d’allarme
 A wedding,Un matrimonio,An escape,Una fuga
@@ -44,7 +44,7 @@ A suitcase,Una valigia,An anchor,Un’ancora
 A king,Un re,A beggar,Un mendicante
 A museum,Un museo,A playground,Un parco giochi
 A thunderstorm,Un temporale,A candle,Una candela
-Patience,La pazienza,Ambition,L’ambizione
+Patience,La pazienza,Haste,La fretta
 A cat,Un gatto,A robot,Un robot
 A stage,Un palco,A confessional,Un confessionale
 A wound,Una ferita,A medal,Una medaglia
@@ -55,18 +55,18 @@ A house,Una casa,A ship,Una nave
 A mask,Una maschera,A diary,Un diario
 A spaceship,Un’astronave,A farm,Una fattoria
 A diamond,Un diamante,A loaf of bread,Una pagnotta
-An oath,Un giuramento,A laugh,Una risata
+An oath,Un giuramento,A joke,Una battuta
 A throne,Un trono,A camping tent,Una tenda da campeggio
-A photograph,Una fotografia,A fire,Un incendio
+A photograph,Una fotografia,A movie,Un film
 A seed,Un seme,A ruin,Una rovina
 Memory,La memoria,Imagination,L’immaginazione
 A kiss,Un bacio,A signature,Una firma
 A piano,Un pianoforte,An engine,Un motore
-A school,Una scuola,A casino,Un casinò
+A school,Una scuola,An arcade,Una sala giochi
 An ocean,Un oceano,A locked room,Una stanza chiusa
 A butterfly,Una farfalla,A tank,Un carro armato
 A hospital,Un ospedale,An amusement park,Un luna park
-A scar,Una cicatrice,An open window,Una finestra aperta
+A scar,Una cicatrice,A footprint in the sand,Un’impronta sulla sabbia
 A treasure,Un tesoro,A weight,Un peso
 A monastery,Un monastero,A stadium,Uno stadio
 Shame,La vergogna,Glory,La gloria
@@ -74,45 +74,45 @@ An alarm clock,Una sveglia,A blanket,Una coperta
 A needle,Un ago,A mountain,Una montagna
 A letter,Una lettera,A megaphone,Un megafono
 A cave,Una grotta,A skyscraper,Un grattacielo
-A grandmother,Una nonna,An astronaut,Un astronauta
-A kite,Un aquilone,A lock,Una serratura
+A grandmother,Una nonna,A grandson,Un nipotino
+A kite,Un aquilone,An anvil,Un’incudine
 A secret garden,Un giardino segreto,A shop window,Una vetrina
 A glass of water,Un bicchiere d’acqua,A bottle of champagne,Una bottiglia di champagne
 Discipline,La disciplina,Instinct,L’istinto
 An abyss,Un abisso,A summit,Una vetta
 A recipe,Una ricetta,An improvisation,Un’improvvisazione
-A lighthouse,Un faro,A magnet,Una calamita
+A lighthouse,Un faro,A blackout,Un blackout
 An outstretched hand,Una mano tesa,A fist,Un pugno
 A market,Un mercato,A hermitage,Un eremo
-A road,Una strada,A circle,Un cerchio
+A road,Una strada,A dead end,Un vicolo cieco
 A violin,Un violino,A drum,Un tamburo
 A cloud,Una nuvola,A stone,Una pietra
 A uniform,Una divisa,A carnival costume,Un costume di carnevale
-A clock,Un orologio,A rose,Una rosa
+A clock,Un orologio,A hammock,Un’amaca
 A wild animal,Un animale selvatico,A Swiss watch,Un orologio svizzero
 A question,Una domanda,An order,Un ordine
 A fairy tale,Una fiaba,An official report,Un verbale
-A table set for dinner,Una tavola imbandita,A cell,Una cella
-A spark,Una scintilla,A swamp,Una palude
+A table set for dinner,Una tavola imbandita,An empty bowl,Una ciotola vuota
+A spark,Una scintilla,Ash,La cenere
 A pilgrimage,Un pellegrinaggio,A race,Una corsa
 A nest,Un nido,A rocket,Un razzo
 A laugh,Una risata,A verdict,Una sentenza
 An empire,Un impero,A village,Un villaggio
-A tide,Una marea,A railway track,Un binario
-An algorithm,Un algoritmo,A ritual,Un rituale
+A tide,Una marea,A cliff,Una scogliera
+An algorithm,Un algoritmo,Intuition,L’intuizione
 An hourglass,Una clessidra,A lightning bolt,Un fulmine
 A traffic light,Un semaforo,A jungle,Una giungla
 A passport,Un passaporto,A fence,Un recinto
-A spiderweb,Una ragnatela,A sword,Una spada
+A spiderweb,Una ragnatela,Scissors,Un paio di forbici
 A stork,Una cicogna,A gravedigger,Un becchino
 A red carpet,Un tappeto rosso,A waiting room,Una sala d’attesa
-A mannequin,Un manichino,A puppeteer,Un burattinaio
+A mannequin,Un manichino,An acrobat,Un acrobata
 A ghost,Un fantasma,A newborn,Un neonato
-A dentist,Un dentista,A mime,Un mimo
+A dentist,Un dentista,A pastry chef,Un pasticcere
 A pirate,Un pirata,A notary,Un notaio
 An eruption,Un’eruzione,A piece of embroidery,Un ricamo
 A dictionary,Un dizionario,A kaleidoscope,Un caleidoscopio
-An octopus,Un polpo,A safe,Una cassaforte
+An octopus,Un polpo,A block of marble,Un blocco di marmo
 A penguin,Un pinguino,A camel,Un cammello
 A balcony,Un balcone,A bunker,Un bunker
 A corridor,Un corridoio,A meadow,Un prato
@@ -126,39 +126,39 @@ A parking lot,Un parcheggio,A coral reef,Una barriera corallina
 A harp,Un’arpa,A drill,Una trivella
 A famine,Una carestia,A banquet,Un banchetto
 A film set,Un set cinematografico,A convent,Un convento
-A mountaineer,Un alpinista,A librarian,Un bibliotecario
-A migrant,Un migrante,A collector,Un collezionista
+A mountaineer,Un alpinista,A couch potato,Un pantofolaio
+A migrant,Un migrante,A local,Un abitante del posto
 An experiment,Un esperimento,A superstition,Una superstizione
 A legend,Una leggenda,A medical report,Un referto
 A relic,Una reliquia,A prototype,Un prototipo
-A postcard,Una cartolina,A wiretap,Un’intercettazione
-A classroom,Un’aula scolastica,A black market,Un mercato nero
+A postcard,Una cartolina,An instant message,Un messaggio istantaneo
+A classroom,Un’aula scolastica,Recess,La ricreazione
 An invoice,Una fattura,A love note,Un biglietto d’amore
 A label,Un’etichetta,A fingerprint,Un’impronta digitale
 A badge,Un distintivo,A disguise,Un travestimento
-A lightning rod,Un parafulmine,A funnel,Un imbuto
-A logbook,Un diario di bordo,A poster,Un manifesto
+A lightning rod,Un parafulmine,A fuse,Una miccia
+A logbook,Un diario di bordo,A fantasy novel,Un romanzo fantasy
 A marionette,Una marionetta,A stray animal,Un animale randagio
 A sponge,Una spugna,A breastplate,Una corazza
 A life buoy,Un salvagente,A boulder,Un macigno
 A hot air balloon,Una mongolfiera,A submarine,Un sottomarino
 A coffin,Una bara,A chrysalis,Una crisalide
 A report card,Una pagella,A lottery,Una lotteria
-A frontier,Una frontiera,A circle dance,Un girotondo
+A frontier,Una frontiera,A world without borders,Un mondo senza confini
 A lesson,Una lezione,A carnival,Un carnevale
-A trial,Un processo,A nap,Un sonnellino
+A trial,Un processo,An amicable settlement,Un accordo amichevole
 A lost item,Un oggetto smarrito,A keepsake,Un cimelio
 A toy store,Un negozio di giocattoli,A morgue,Un obitorio
 A comb,Un pettine,A gust of wind,Una raffica di vento
 A control tower,Una torre di controllo,A flock,Un gregge
 A bell,Una campana,An earpiece,Un auricolare
 A bamboo plant,Un bambù,A marble column,Una colonna di marmo
-Innocence,L’innocenza,Bureaucracy,La burocrazia
-Nostalgia,La nostalgia,Impatience,L’impazienza
+Innocence,L’innocenza,Guilt,La colpa
+Nostalgia,La nostalgia,A thirst for change,La voglia di cambiare
 Empathy,L’empatia,Calculation,Il calcolo
 Privilege,Il privilegio,Duty,Il dovere
 Loyalty,La lealtà,Opportunism,L’opportunismo
-Hospitality,L’ospitalità,Surveillance,La sorveglianza
+Hospitality,L’ospitalità,Rejection,Il rifiuto
 Naivety,L’ingenuità,Suspicion,Il sospetto
 Oblivion,L’oblio,Testimony,La testimonianza
 Spontaneity,La spontaneità,Protocol,Il protocollo
@@ -166,39 +166,127 @@ Caution,La prudenza,Audacity,La sfacciataggine
 Envy,L’invidia,Admiration,L’ammirazione
 Mercy,La clemenza,Strictness,Il rigore
 Gratitude,La gratitudine,Resentment,Il rancore
-Passion,La passione,Compromise,Il compromesso
-Routine,La routine,A revelation,Una rivelazione
+Passion,La passione,Apathy,L’apatia
+Routine,La routine,An unexpected event,Un imprevisto
 Elegance,L’eleganza,Clumsiness,La goffaggine
-An acquittal,Un’assoluzione,Blackmail,Un ricatto
-A misprint,Un errore di stampa,A commandment,Un comandamento
-A concert,Un concerto,An interrogation,Un interrogatorio
+An acquittal,Un’assoluzione,A conviction,Una condanna
+A misprint,Un errore di stampa,A flawless copy,Una copia perfetta
+A concert,Un concerto,A minute of silence,Un minuto di silenzio
 A training session,Un allenamento,A vacation,Una vacanza
-A shipwreck,Un naufragio,A parade,Una parata
+A shipwreck,Un naufragio,A safe harbor,Un porto sicuro
 A phone call,Una telefonata,An anonymous letter,Una lettera anonima
 An obstacle course,Una gara a ostacoli,A picnic,Un picnic
 A protest march,Un corteo di protesta,A meditation,Una meditazione
 A flea market,Un mercato delle pulci,A jewelry store,Una gioielleria
 A stained glass window,Una vetrata,A suit of armor,Un’armatura
 A freight train,Un treno merci,A skate,Un pattino
-A whistle,Un fischio,A handshake,Una stretta di mano
+A whistle,Un fischio,A symphony,Una sinfonia
 A detective,Un detective,A magician,Un prestigiatore
-A street theater,Un teatro di strada,A vault,Una camera blindata
+A street theater,Un teatro di strada,An opera house,Un teatro dell’opera
 A worm,Un verme,An eagle,Un’aquila
 A music box,Una scatola musicale,A fire alarm,Un allarme antincendio
-A one-way ticket,Un biglietto di sola andata,A revolving door,Una porta girevole
+A one-way ticket,Un biglietto di sola andata,A boomerang,Un boomerang
 An aquarium,Un acquario,A safari,Un safari
 A construction site,Un cantiere,A nature reserve,Una riserva naturale
 A shadow,Un’ombra,A spotlight,Un riflettore
 A private audience,Un’udienza privata,A press conference,Una conferenza stampa
 A hotel room,Una stanza d’albergo,A treehouse,Una casa sull’albero
-An avalanche,Una valanga,A cuckoo clock,Un orologio a cucù
+An avalanche,Una valanga,A snowflake,Un fiocco di neve
 A funeral march,Una marcia funebre,A fanfare,Una fanfara
 A game of chess,Una partita a scacchi,A sandstorm,Una tempesta di sabbia
 A mosaic,Un mosaico,A blank canvas,Una tela intatta
 A black box,Una scatola nera,An open book,Un libro aperto
 A chestnut tree,Un castagno,A satellite dish,Una parabola satellitare
-A vending machine,Un distributore automatico,A fisherman,Un pescatore
+A vending machine,Un distributore automatico,An artisan,Un artigiano
 Barbed wire,Un filo spinato,A wreath,Una ghirlanda
+Power,Il potere,Submission,La sottomissione
+Hope,La speranza,Despair,La disperazione
+A root,Una radice,A pair of wings,Un paio d’ali
+A bet,Una scommessa,Certainty,Una certezza
+Power,Il potere,Rebellion,La ribellione
+A crown,Una corona,Rags,Degli stracci
+A supermarket,Un supermercato,A vegetable garden,Un orto
+A court,Un tribunale,A brawl,Una rissa
+A fortress,Una fortezza,A house of cards,Un castello di carte
+A chain,Una catena,A bird in flight,Un uccello in volo
+Vanity,La vanità,Modesty,La modestia
+Applause,Un applauso,Boos,Dei fischi
+Ambition,L’ambizione,Contentment,L’appagamento
+A laugh,Una risata,Tears,Le lacrime
+A fire,Un incendio,A downpour,Un acquazzone
+A casino,Un casinò,A bank,Una banca
+An open window,Una finestra aperta,A bricked-up door,Una porta murata
+An astronaut,Un astronauta,A deep-sea diver,Un palombaro
+A lock,Una serratura,A key,Una chiave
+A magnet,Una calamita,A scarecrow,Uno spaventapasseri
+A circle,Un cerchio,A straight line,Una linea retta
+A rose,Una rosa,A skunk,Una puzzola
+A cell,Una cella,An open prairie,Una prateria sconfinata
+A swamp,Una palude,River rapids,Le rapide di un fiume
+A railway track,Un binario,A fork in the road,Un bivio
+A ritual,Un rituale,A spontaneous gesture,Un gesto spontaneo
+A sword,Una spada,A shield,Uno scudo
+A puppeteer,Un burattinaio,A game piece,Una pedina
+A mime,Un mimo,A radio host,Un conduttore radiofonico
+A safe,Una cassaforte,A pocket with a hole,Una tasca bucata
+A librarian,Un bibliotecario,A DJ,Un DJ
+A collector,Un collezionista,A minimalist,Un minimalista
+A wiretap,Un’intercettazione,A public announcement,Un annuncio pubblico
+A black market,Un mercato nero,A public auction,Un’asta pubblica
+A funnel,Un imbuto,A sprinkler,Un irrigatore
+A poster,Un manifesto,A private message,Un messaggio privato
+A circle dance,Un girotondo,A duel,Un duello
+A nap,Un sonnellino,An adrenaline rush,Una scarica di adrenalina
+Bureaucracy,La burocrazia,A shortcut,Una scorciatoia
+Impatience,L’impazienza,Calm,La calma
+Surveillance,La sorveglianza,Privacy,La privacy
+Compromise,Il compromesso,An ultimatum,Un ultimatum
+A revelation,Una rivelazione,A cover-up,Un insabbiamento
+Blackmail,Un ricatto,A selfless favor,Un favore disinteressato
+A commandment,Un comandamento,A suggestion,Un suggerimento
+An interrogation,Un interrogatorio,A chat with friends,Una chiacchierata tra amici
+A parade,Una parata,A retreat,Una ritirata
+A handshake,Una stretta di mano,A stab in the back,Una pugnalata alle spalle
+A vault,Una camera blindata,A glass house,Una casa di vetro
+A revolving door,Una porta girevole,A barred door,Una porta sbarrata
+A cuckoo clock,Un orologio a cucù,A digital clock,Un orologio digitale
+A fisherman,Un pescatore,A fish on a hook,Un pesce all’amo
+A snail,Una lumaca,A bullet,Un proiettile
+A soap bubble,Una bolla di sapone,A cannonball,Una palla di cannone
+A whisper,Un sussurro,Thunder,Un tuono
+A silk scarf,Un foulard di seta,Sandpaper,La carta vetrata
+A teddy bear,Un orsacchiotto,A cactus,Un cactus
+A grain of sand,Un granello di sabbia,A galaxy,Una galassia
+A sauna,Una sauna,An iceberg,Un iceberg
+A sponge cake,Un pan di Spagna,A brick,Un mattone
+A firefly,Una lucciola,A floodlight,Un faro da stadio
+A drop of dew,Una goccia di rugiada,A waterfall,Una cascata
+A pane of glass,Una lastra di vetro,A thick fog,Una nebbia fitta
+A sunbeam,Un raggio di sole,An eclipse,Un’eclissi
+A rocking chair,Una sedia a dondolo,A roller coaster,Le montagne russe
+A parachute,Un paracadute,A free fall,Una caduta libera
+A tightrope,Una fune sospesa,A stone bridge,Un ponte di pietra
+A straight stretch of road,Un rettilineo,A series of hairpin bends,Una serie di tornanti
+An escalator,Una scala mobile,A sheer rock face,Una parete a picco
+A cage,Una gabbia,The open sky,Il cielo aperto
+A rubber band,Un elastico,An iron bar,Una sbarra di ferro
+A metronome,Un metronomo,A fit of hiccups,Un attacco di singhiozzo
+Single file,Una fila indiana,A free-for-all,Una mischia
+A chessboard,Una scacchiera,A paint splatter,Uno schizzo di vernice
+A pencil mark,Un segno a matita,A tattoo,Un tatuaggio
+A fossil,Un fossile,A sprout,Un germoglio
+A handwritten letter,Una lettera scritta a mano,An automated reply,Una risposta automatica
+A piggy bank,Un salvadanaio,A shopping spree,Una spesa folle
+A packed train,Un treno affollato,A deserted beach,Una spiaggia deserta
+An empty chair,Una sedia vuota,A family dinner,Una cena in famiglia
+A stranger,Un estraneo,A childhood friend,Un amico d’infanzia
+A white flag,Una bandiera bianca,A battle cry,Un grido di battaglia
+An invitation,Un invito,A no entry sign,Un divieto d’accesso
+A thorn,Una spina,A sticking plaster,Un cerotto
+The brake,Il freno,The accelerator,L’acceleratore
+A yawn,Uno sbadiglio,Goosebumps,La pelle d’oca
+A nightmare,Un incubo,A wish come true,Un desiderio realizzato
+A sunrise,Un’alba,A sunset,Un tramonto
 Hot,Caldo,Cold,Freddo
 High,Alto,Low,Basso
 Heavy,Pesante,Lightweight,Leggero
@@ -219,3 +307,45 @@ Rigid,Rigido,Flexible,Flessibile
 Visible,Visibile,Hidden,Nascosto
 Natural,Naturale,Artificial,Artificiale
 Inside,Dentro,Outside,Fuori
+Simple,Semplice,Complicated,Complicato
+Safe,Sicuro,Dangerous,Pericoloso
+Cheap,Economico,Expensive,Costoso
+Common,Comune,Rare,Raro
+Fragile,Fragile,Sturdy,Robusto
+Useful,Utile,Useless,Inutile
+Familiar,Familiare,Unfamiliar,Estraneo
+Temporary,Temporaneo,Permanent,Permanente
+Predictable,Prevedibile,Unpredictable,Imprevedibile
+Private,Privato,Public,Pubblico
+Serious,Serio,Ridiculous,Ridicolo
+Real,Reale,Imaginary,Immaginario
+Sacred,Sacro,Profane,Profano
+Elegant,Elegante,Tacky,Pacchiano
+Relaxing,Rilassante,Stressful,Stressante
+Delicate,Delicato,Brutal,Brutale
+Straight,Dritto,Curved,Curvo
+Transparent,Trasparente,Opaque,Opaco
+Still,Fermo,In motion,In movimento
+Early,Presto,Late,Tardi
+Always,Sempre,Never,Mai
+Leaving,Partire,Coming back,Tornare
+Floating,Galleggiare,Sinking,Affondare
+Building,Costruire,Destroying,Distruggere
+Giving orders,Comandare,Obeying,Obbedire
+Remembering,Ricordare,Forgetting,Dimenticare
+Saving,Risparmiare,Wasting,Sprecare
+Hiding,Nascondersi,Showing off,Mettersi in mostra
+Holding on,Tenere stretto,Letting go,Lasciare andare
+Blooming,Sbocciare,Wilting,Appassire
+Order,L’ordine,Chaos,Il caos
+Peace,La pace,War,La guerra
+Love,L’amore,Hate,L’odio
+Truth,La verità,A lie,Una bugia
+Courage,Il coraggio,Fear,La paura
+Trust,La fiducia,Doubt,Il dubbio
+Wealth,La ricchezza,Poverty,La povertà
+A victory,Una vittoria,A defeat,Una sconfitta
+A rule,Una regola,An exception,Un’eccezione
+A need,Un bisogno,A whim,Un capriccio
+Work,Il lavoro,Play,Il gioco
+Day,Il giorno,Night,La notte
