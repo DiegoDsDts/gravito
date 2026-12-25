@@ -2,6 +2,22 @@ import { chromium, test, expect, type Page, type Browser } from '@playwright/tes
 
 const frames = new WeakMap<Page, string[]>()
 const names = ['Ada','Bruno','Carla','Dario']
+// Finish only the round intro, including after reloads and offline navigation.
+async function skipRoundIntro(page: Page) {
+  await page.addInitScript(() => {
+    new MutationObserver(changes => {
+      for (const { target } of changes) {
+        if (target instanceof HTMLElement && target.matches('.board[inert]')) {
+          for (const animation of target.getAnimations({ subtree: true })) {
+            if (animation.effect instanceof KeyframeEffect && (animation.effect.getTiming().delay ?? 0) >= 4000)
+              animation.finish()
+          }
+        }
+      }
+    }).observe(document, { subtree: true, attributeFilter: ['inert'] })
+  })
+}
+
 async function enter(browser: Browser, name: string, code?: string) {
   const page = await browser.newPage({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true })
   const errors: string[] = []
@@ -23,6 +39,7 @@ async function enter(browser: Browser, name: string, code?: string) {
     expect(external).toEqual([])
   })
   frames.set(page, received)
+  await skipRoundIntro(page)
   await page.goto('./')
   await page.locator('#name').fill(name)
   if (code) {
@@ -42,6 +59,30 @@ async function chooseLanguage(page: Page, language: 'it' | 'en') {
 async function waitForSorting(page: Page) {
   await expect(page.locator('.board:not([inert]) #cards')).toBeVisible({ timeout: 10000 })
 }
+
+test('Round intro holds the poles for four seconds before revealing the words', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('#name').fill('Ada')
+  await page.locator('main .primary').click()
+  await page.getByText('Start practice').click()
+  const poles = page.locator('.board .pole')
+  const cards = page.locator('#cards')
+  const confirm = page.locator('.confirm-order')
+  await expect(poles).toHaveCount(2)
+  await expect(cards).toHaveCSS('opacity', '0')
+  await expect(confirm).toHaveCSS('opacity', '0')
+  const initial = await poles.evaluateAll(nodes => nodes.map(node => ({
+    y: node.getBoundingClientRect().top,
+    delay: node.getAnimations()[0]?.effect?.getTiming().delay
+  })))
+  expect(initial.map(pole => pole.delay)).toEqual([4000, 4000])
+  await waitForSorting(page)
+  const finalY = await poles.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
+  expect(finalY[0]).toBeLessThan(initial[0].y)
+  expect(finalY[1]).toBeGreaterThan(initial[1].y)
+  await expect(cards).toHaveCSS('opacity', '1')
+  await expect(confirm).toHaveCSS('opacity', '1')
+})
 
 async function drag(page: Page) {
   await waitForSorting(page)
@@ -242,6 +283,7 @@ test('Tapping outside closes dialogs without confirming departure', async ({ bro
 test('Manifest, cache and offline startup', async () => {
   const context = await chromium.launchPersistentContext('', {executablePath: process.env.PWA_CHROMIUM_PATH || process.env.CHROMIUM_PATH})
   const page = context.pages()[0] || await context.newPage()
+  await skipRoundIntro(page)
   await page.goto(process.env.GRAVITO_TEST_URL || 'http://127.0.0.1:5180/')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
@@ -456,6 +498,7 @@ test('A client with an older deck translates new words and poles from the room',
       socket.send(JSON.stringify(frame))
     })
   })
+  await skipRoundIntro(page)
   await page.goto('./')
   await page.locator('#name').fill('Ada')
   await page.locator('main .primary').click()
