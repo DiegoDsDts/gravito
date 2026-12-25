@@ -10,7 +10,7 @@ export function localizePage() {
   languagePicker.value = language
   $('#language-label').textContent = t('Language')
   $<HTMLMetaElement>('meta[name="description"]').content =
-    t('Arrange seven words between two poles and see how closely you match the other players.')
+    t('Arrange 3–9 words between two poles and see how closely you match the other players.')
   $('#room-code').setAttribute('aria-label', t('Copy room code'))
   $('#ranking-open').setAttribute('aria-label', t('Standings'))
   $('#ranking-open').title = t('Standings')

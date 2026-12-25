@@ -150,16 +150,14 @@ dialog .row button { width: auto; margin: 0 0 0 auto; padding: 12px 24px }
 }
 #copy { font-size: 32px; gap: 15px; margin: 10px auto 26px; color: var(--ink); letter-spacing: .06em; user-select: text }
 select { padding: 6px 12px; margin: 0 0 4px 6px }
-.pole-option {
-  text-align: left;
-  min-height: 52px;
-  padding: 6px 12px;
-  margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  cursor: pointer;
+.game-settings { margin-bottom: 14px; flex-wrap: wrap }
+.master-option { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; cursor: pointer }
+.person #ai-remove { font-size: 24px; width: 36px; min-height: 40px; margin: -8px -8px -8px 0 }
+.person:has(.master-option) { gap: 5px }
+@media (max-width: 380px) {
+  .master-option { font-size: 13px; max-width: 105px; line-height: 1.1; text-align: right }
+  .person:has(.master-option) > span { gap: 6px }
 }
-.pole-option small { display: block; margin-top: 3px }
 input[role="switch"] {
   appearance: none;
   width: 44px;
@@ -206,8 +204,8 @@ main:has(.board) { padding-bottom: 16px }
 .board > * { flex: none }
 .board .row { font-size: 14px; flex-wrap: wrap; padding-top: min(1svh, 8px) }
 .board #cards {
-  flex: 1 0 calc(7 * 36px + 6 * var(--gap));
-  grid-template-rows: repeat(7,minmax(0,1fr));
+  flex: 1 0 calc(var(--count) * 36px + (var(--count) - 1) * var(--gap));
+  grid-template-rows: repeat(var(--count),minmax(0,1fr));
 }
 .master-badge {
   display: inline-block;
@@ -453,6 +451,12 @@ header:has(#ranking-open:not([hidden])) {
 .round-points strong { font: bold 27px/1 var(--face) }
 .round-points span { font-size: 13px }
 #recap-controls .primary { width: fit-content; margin-inline: auto }
+.score-chart { list-style: none; padding: 0; margin: 22px 0; font-variant-numeric: tabular-nums }
+.score-chart li { display: grid; grid-template-columns: 5em 1fr 4em; gap: 10px; align-items: center; margin: 14px 0; text-align: left }
+.score-chart span { color: var(--muted) }
+.score-chart b { text-align: right; font-weight: 550 }
+.score-chart .track { height: 13px; border-radius: 12px; background: var(--line) }
+.score-chart .track div { height: 100%; border-radius: inherit }
 .ranking-list { padding: 0; margin: 8px 0 0; list-style: none }
 .ranking-list .person { padding: 10px 12px }
 .ranking-list b { font-variant-numeric: tabular-nums }
@@ -569,7 +573,6 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
 @keyframes binary { to { transform: rotate(360deg) } }
 .affinity-action, .round-outcome, .ranking-list b { color: var(--ink) }
 .affinity { border: 1px solid var(--line) }
-.pole-option { background: #191a21c9 }
 #ai-add { margin-top: 14px }
 #interrupt button { background: var(--card) }
 .reveal-card.is-revealed { animation: pulse .52s ease-out .15s }
@@ -609,12 +612,14 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
   #cards button:nth-child(5) { animation-delay: 140ms }
   #cards button:nth-child(6) { animation-delay: 175ms }
   #cards button:nth-child(7) { animation-delay: 210ms }
+  #cards button:nth-child(8) { animation-delay: 245ms }
+  #cards button:nth-child(9) { animation-delay: 280ms }
   @keyframes deal { from { opacity: .1; filter: brightness(1.7) } }
   .home .identity, .waiting .logo, .round-outcome { animation: arrive .48s cubic-bezier(.16,.85,.23,1.3) }
   @keyframes arrive { from { opacity: .2; transform: scale(.83) } }
 }
 @media (max-height: 610px) {
-  .board #cards { flex-basis: calc(7 * 33px + 6 * var(--gap)) }
+  .board #cards { flex-basis: calc(var(--count) * 33px + (var(--count) - 1) * var(--gap)) }
   .board { --axis: 36px }
   #cards b { font-size: 15px }
   .board .row { font-size: 13px }
@@ -650,7 +655,7 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
 .light.in-room .mass { opacity: .16 }
 .light .status { text-shadow: none }
 .light:not(.in-room) nav button:is(#settings-open,#help),
-.light .outline, .light #enter input, .light .pole-option {
+.light .outline, .light #enter input {
   background: #ffffffdb;
   border-color: #c9cddc;
 }

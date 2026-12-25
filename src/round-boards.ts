@@ -6,13 +6,13 @@ import { pointsFromDistance } from './scoring'
 import type { State, RevealedWord } from './protocol'
 import { colorForGap } from './card-colors'
 
-function boardMarkup(name: string, master: boolean) {
+function boardMarkup(name: string, master: boolean, count: number) {
   const label = escape(name)
   return `<section class="reveal-board${master ? ' is-master' : ''}" aria-label="${label}">
     <div class="board-player"><b title="${label}">${label}</b><small>${master ? 'Master' : ''}</small>
       <div class="round-points" hidden><strong></strong> <span>${t('points')}</span></div></div>
     <ol class="board-cards">
-      ${Array.from({ length: 7 }, (_, i) => `<li class="reveal-card">
+      ${Array.from({ length: count }, (_, i) => `<li class="reveal-card">
         <div class="card-faces">
           <div class="card-back">${i + 1}</div>
           <div class="card-front" tabindex="-1" aria-hidden="true"></div>
@@ -33,7 +33,7 @@ export class RoundBoards {
     private onExplain: (item: RevealedWord) => void) {
     this.roundId = state.roundId
     const players = [state.players.find(p => p.id === state.master)!, ...state.players.filter(p => p.id !== state.master)]
-    root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master)).join('')
+    root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master, state.words.length)).join('')
     const columns = root.querySelectorAll<HTMLElement>('.reveal-board')
     this.columns = new Map(players.map((p, i) => [p.id, {
       cards: columns[i].querySelectorAll<HTMLElement>('.reveal-card'),
@@ -71,7 +71,7 @@ export class RoundBoards {
         const front = card.querySelector<HTMLElement>('.card-front')!
         const master = id === state.master
         const gap = Math.abs(positions[id] - masterPosition)
-        front.style.backgroundColor = colorForGap(master ? bestGap : gap)
+        front.style.backgroundColor = colorForGap(master ? bestGap : gap, state.words.length)
         front.innerHTML = `<span>${label}</span>${master ? '' :
           `<span class="difference" aria-hidden="true">${gap ? `-${gap}` : '0'}</span><span class="sr">${gap === 0 ? t('No points lost') : `${gap} ${gap === 1 ? t('point lost') : t('points lost')}`}</span>`}`
         front.removeAttribute('aria-hidden')
@@ -105,7 +105,7 @@ export class RoundBoards {
     for (const result of state.results) {
       if (state.permanentAI && result.id === state.master) continue
       const score = this.columns.get(result.id)!.score
-      score.querySelector('strong')!.textContent = String(pointsFromDistance(result.distance))
+      score.querySelector('strong')!.textContent = String(pointsFromDistance(result.distance, 1, state.words.length))
       score.hidden = false
     }
   }

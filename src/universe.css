@@ -72,3 +72,4 @@
 }
 
 .light .mass canvas { opacity: 1; filter: brightness(.72) saturate(1.15) }
+body:has(main .board) .mass canvas { display: none; animation: none }

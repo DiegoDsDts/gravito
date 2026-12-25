@@ -1,12 +1,12 @@
 import type { State } from './protocol'
 
-const fromTop = [0, 6, 1, 5, 2, 4, 3]
-
 export function nextReveals(state: State): number[] {
   if (state.phase !== 'revealing') return []
   const revealed = state.revealed ?? []
-  const next = fromTop[revealed.length]
-  if (next === undefined) return []
+  const step = revealed.length
+  const last = state.words.length - 1
+  if (step > last) return []
+  const next = step % 2 ? last - Math.floor(step / 2) : step / 2
   // Resume older rounds that had already started from the bottom card.
-  return [revealed[0]?.positions[state.master] === 6 ? 6 - next : next]
+  return [revealed[0]?.positions[state.master] === last ? last - next : next]
 }

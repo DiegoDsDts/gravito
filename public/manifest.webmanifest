@@ -3,7 +3,7 @@
   "name": "Gravito",
   "short_name": "Gravito",
   "lang": "en",
-  "description": "A word association game with seven words and two poles.",
+  "description": "A word association game with 3–9 words and two poles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

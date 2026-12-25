@@ -30,8 +30,8 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
       if (positions[i] === index) return
       positions[i] = index
       if (active && active !== card) displace(card)
-      card.style.setProperty('--mix', (index + 1) * 12.5 + '%')
-      card.style.setProperty('--size', String(1 + Math.abs(3 - index) ** 1.5 * .15))
+      card.style.setProperty('--mix', (index + 1) * 100 / (cards.length + 1) + '%')
+      card.style.setProperty('--size', String(1 + Math.abs(last / 2 - index) ** 1.5 * .15))
       labels[i].textContent = String(index + 1)
       card.setAttribute('aria-label', cardLabel(original[i]) + ', ' + t('position') + ' ' + (index + 1))
     })
@@ -60,7 +60,7 @@ export function sortable(list: HTMLElement, order: string[], changed: () => void
       if (animation.id === 'bounce') animation.cancel()
     }
     attract(slot)
-    feedback = lift(card, list, slot)
+    feedback = lift(card, list, slot, last)
     card.classList.add('held')
     card.setAttribute('aria-pressed', 'true')
   }

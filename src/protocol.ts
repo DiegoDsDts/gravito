@@ -5,6 +5,13 @@ export function validLanguage(code: unknown): code is Language {
   return typeof code === 'string' && Object.hasOwn(languageNames, code)
 }
 
+export const defaultCardCount = 7
+export const minCards = 3
+export const maxCards = 9
+export function validCardCount(count: number) {
+  return Number.isInteger(count) && count >= minCards && count <= maxCards
+}
+
 export interface Player {
   id: string
   name: string
@@ -30,10 +37,11 @@ export interface RevealedWord {
 export interface State {
   players: Player[]
   aiAvailable?: boolean
-  aiStatus?: { state: 'pending' | 'failed', canRetry: boolean, message: string }
+  aiStatus?: { state: 'failed', canRetry: boolean, message: string }
   rounds: number
   permanentAI?: boolean
-  randomPoles?: boolean
+  cardCount: number
+  roundScores: number[]
   turn: number
   phase: 'lobby' | 'sorting' | 'revealing' | 'results'
   master: string
@@ -52,7 +60,7 @@ export type Request =
   | { type: 'leave' }
   | { type: 'ai-add', roundId: string, pin: string }
   | { type: 'ai-remove' | 'ai-retry' | 'ai-abandon', roundId: string }
-  | { type: 'configure', roundId: string, rounds: number, randomPoles: boolean, permanentAI?: boolean }
+  | { type: 'configure', roundId: string, rounds: number, cardCount: number, permanentAI?: boolean }
   | { type: 'next' | 'reset' | 'summary', roundId: string }
   | { type: 'remove', roundId: string, id: string }
 
@@ -74,12 +82,12 @@ export function isRequest(data: unknown): data is Request {
   const msg = data as Request
   switch (msg.type) {
     case 'submit': return typeof msg.roundId === 'string' && Array.isArray(msg.order) &&
-      msg.order.length === 7 && msg.order.every(word => typeof word === 'string')
+      validCardCount(msg.order.length) && msg.order.every(word => typeof word === 'string')
     case 'reveal': return typeof msg.roundId === 'string' &&
-      Number.isInteger(msg.position) && msg.position >= 0 && msg.position < 7 &&
-      Number.isInteger(msg.step) && msg.step >= 0 && msg.step < 7
+      Number.isInteger(msg.position) && msg.position >= 0 && msg.position < maxCards &&
+      Number.isInteger(msg.step) && msg.step >= 0 && msg.step < maxCards
     case 'configure': return typeof msg.roundId === 'string' && Number.isInteger(msg.rounds) &&
-      msg.rounds >= 1 && msg.rounds <= 30 && typeof msg.randomPoles === 'boolean' &&
+      msg.rounds >= 1 && msg.rounds <= 30 && validCardCount(msg.cardCount) &&
       (msg.permanentAI === undefined || typeof msg.permanentAI === 'boolean')
     case 'next': case 'reset': case 'summary': return typeof msg.roundId === 'string'
     case 'remove': return typeof msg.roundId === 'string' && typeof msg.id === 'string'

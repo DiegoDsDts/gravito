@@ -22,7 +22,7 @@ test('The model determines the request, reservation and measured cost', () => {
   const other = { ...settings, AI_MODEL: 'mock', AI_PRICING: 'mock:2:7' }
   assert.equal(JSON.parse(prepare(round, other)!).model, 'mock')
   const rates = pricing(other)!
-  assert.equal(rates.reservation, 8192 * 2 + 768 * 7)
+  assert.equal(rates.reservation, 8192 * 2 + 1024 * 7)
   assert.equal(measuredCost(rates, 100, 30), 410)
   assert.equal(measuredCost(rates, 8193, 10), undefined)
   assert.equal(measuredCost(rates, 500, undefined), undefined)
@@ -63,4 +63,24 @@ test('Validate every word once and exactly the requested translations', () => {
   }
   placements.pop()
   assert.equal(check(), undefined)
+})
+
+test('Prompt, schema and response validation agree on the axis and number of words', () => {
+  for (let count = 2; count <= 10; count++) {
+    const words = [...'abcdefghij'].slice(0, count)
+    const request = prepare({ ...round, words }, settings)
+    if (count < 3 || count > 9) {
+      assert.equal(request, undefined)
+      continue
+    }
+    const body = JSON.parse(request!)
+    assert.ok(body.instructions.includes(`position 1 leans most toward the first pole, position ${count} most toward the second`))
+    const schema = body.text.format.schema.properties.placements
+    assert.equal(schema.minItems, count)
+    assert.equal(schema.maxItems, count)
+    const placements = words.map(word => ({ word, explanations: { en: 'Reason', it: 'Motivo' } }))
+    assert.deepEqual(validate(JSON.stringify({ placements }), words, round.languages)?.order, words)
+    placements.pop()
+    assert.equal(validate(JSON.stringify({ placements }), words, round.languages), undefined)
+  }
 })

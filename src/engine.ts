@@ -1,6 +1,6 @@
-import { validName, type State, type Player } from './protocol'
+import { defaultCardCount, validName, type State, type Player } from './protocol'
 import { nextReveals } from './reveal-order'
-import { compareNames, distance } from './scoring'
+import { compareNames, distance, pointsFromDistance } from './scoring'
 
 const comparePlayerNames = new Intl.Collator('en', { sensitivity: 'base' }).compare
 
@@ -17,8 +17,8 @@ function player(name: string): Player {
   return { id: crypto.randomUUID(), name: name.trim(), total: 0, online: true, ready: false }
 }
 
-function lobby(players: Player[], rounds: number, randomPoles = false): State {
-  return { players, rounds, randomPoles, permanentAI: false, turn: 0, phase: 'lobby', master: '', roundId: '',
+function lobby(players: Player[], rounds: number, cardCount = defaultCardCount): State {
+  return { players, rounds, cardCount, roundScores: [], permanentAI: false, turn: 0, phase: 'lobby', master: '', roundId: '',
     poles: ['', ''], words: [], results: [] }
 }
 
@@ -33,6 +33,9 @@ export class Game {
 
   constructor(name: string, private deck: Deck, saved?: GameSnapshot) {
     this.state = saved?.state ?? lobby([player(name)], 5)
+    // Rooms saved before the card selector used the default size.
+    this.state.cardCount ??= defaultCardCount
+    this.state.roundScores ??= []
     this.orders = new Map(saved?.orders)
   }
 
@@ -62,7 +65,7 @@ export class Game {
     this.orders.clear()
     const permanentAI = this.state.permanentAI
     this.state = lobby(this.state.players.filter(p => p.online).map(p =>
-      ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.randomPoles)
+      ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.cardCount)
     this.state.permanentAI = !!permanentAI && this.state.players.some(p => p.ai)
   }
 
@@ -72,7 +75,7 @@ export class Game {
       s.players.some(p => !p.online)) return
     const poles = this.drawPoles()
     const pool = this.deck.words.filter(word => !poles.includes(word))
-    const words = Array.from({ length: 7 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+    const words = Array.from({ length: s.cardCount }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     words.sort(compareNames)
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
@@ -82,12 +85,6 @@ export class Game {
   }
 
   private drawPoles(): [string, string] {
-    if (this.state.randomPoles) {
-      const pool = [...new Set(this.deck.pairs.flat())]
-      const [top] = pool.splice(Math.floor(Math.random() * pool.length), 1)
-      return [top, pool[Math.floor(Math.random() * pool.length)]]
-    }
-
     const [a, b] = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
     return Math.random() < 0.5 ? [a, b] : [b, a]
   }
@@ -96,7 +93,7 @@ export class Game {
     const s = this.state
     const p = s.players.find(p => p.id === id)
     if (!p?.online || p.ready || s.phase !== 'sorting' || s.roundId !== roundId ||
-        order.length !== 7 || !s.words.every(word => order.includes(word))) return false
+        order.length !== s.words.length || !s.words.every(word => order.includes(word))) return false
     this.orders.set(id, [...order])
     p.ready = true
     if (!s.players.every(p => p.ready)) return true
@@ -132,6 +129,10 @@ export class Game {
     if (!s.permanentAI) master.distance = results.reduce((best, result) =>
       result === master ? best : Math.min(best, result.distance), Infinity)
     s.players.forEach((p, i) => p.total += results[i].distance)
+    if (s.players.length === 2) {
+      const other = results.find(r => r !== master)!
+      s.roundScores.push(pointsFromDistance(other.distance, 1, s.cardCount))
+    }
     s.results = results
     s.phase = 'results'
   }

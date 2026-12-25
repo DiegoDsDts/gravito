@@ -1,16 +1,16 @@
 # Gravito
 
-Gravito is a browser game by Diego Soranzo. Arrange seven words between two poles and see how closely your associations match your friends’ choices.
+Gravito is a browser game by Diego Soranzo. Arrange 3–9 words between two poles and see how closely your associations match your friends’ choices.
 
 ## How to play
 
-1. Create a room and share its six-digit code. The host chooses the number of rounds and can add GravitAI.
-2. Everyone, including the Master, secretly orders the same seven words. Drag each word toward the pole it fits best, then confirm.
-3. The Master reveals positions **1, 7, 2, 6, 3, 5, 4**. Each word appears on every board. Take turns explaining your choices.
+1. Create a room and share its six-digit code. The host chooses the number of rounds and cards (3–9, default 7) and can add GravitAI.
+2. Everyone, including the Master, secretly orders the same set of words. Drag each word toward the pole it fits best, then confirm.
+3. The Master reveals cards alternately from the top and bottom toward the center. Each word appears on every board. Take turns explaining your choices.
 
-Start each round with 24 points and lose one for each place a word differs from the Master’s order. The Master earns the best other player’s score. The role rotates each round and the highest total wins. Two players share a score. The closest pair earns no extra points.
+Start each round with floor(cards² / 2) points and lose one for each place a word differs from the Master’s order. The Master earns the best other player’s score. The role rotates each round and the highest total wins. Two players share a score and see a bar chart of completed rounds instead of standings and pair comparisons. The closest pair earns no extra points.
 
-With GravitAI in the room, the host can enable **GravitAI is always the Master**. In this mode, the host reveals the cards and only humans score and appear in the standings. Select any revealed card to revisit its explanation or open **GravitAI explanations** in the round summary.
+With GravitAI in the room, the host can enable **Always Master**. In this mode, the host reveals the cards and only humans score and appear in the standings. Select any revealed card to revisit its explanation or open **GravitAI explanations** in the round summary.
 
 ## Installation and local storage
 
@@ -79,7 +79,7 @@ To change the default GPT-6 Luna model, update `AI_MODEL` in `wrangler.jsonc` an
 ### Privacy and spending limits
 
 - The shared `AIBudget` blocks new authorizations after five failed PINs in a room or 30 globally within ten minutes. Authorized games continue.
-- The provider receives the English poles, seven alphabetized English words and the languages of connected humans. The request omits roles, names, PINs, room codes and player orders. The Worker validates one placement per word and one explanation per requested language. Each card releases its own explanations when revealed. If a new language is unavailable, the client displays an available version until the next round.
-- Each attempt reserves 8,192 input and 768 output tokens, with a 4,096-byte request body limit. The estimated USD 2 daily budget resets at midnight UTC. Only valid usage within bounds reduces the reservation. Monitor OpenAI usage separately. Estimates depend on configured rates and exclude Cloudflare and other applications.
+- The provider receives the English poles, 3–9 alphabetized English words and the languages of connected humans. The request omits roles, names, PINs, room codes and player orders. The Worker validates one placement per word and one explanation per requested language. Each card releases its own explanations when revealed. If a new language is unavailable, the client displays an available version until the next round.
+- Each attempt reserves 8,192 input and 1,024 output tokens, with a 4,096-byte request body limit. The estimated USD 2 daily budget resets at midnight UTC. Only valid usage within bounds reduces the reservation. Monitor OpenAI usage separately. Estimates depend on configured rates and exclude Cloudflare and other applications.
 - For an initial paid trial, set `AI_ACCEPTANCE` to `"true"` before adding secrets. This adds cumulative limits of three attempts and an estimated USD 5 within the daily limits. Restore `"false"` for normal use.
 - Requests time out after 12 seconds. On failure, the host can retry once with a new reservation or restart without AI. A server restart does not automatically repeat an interrupted call.

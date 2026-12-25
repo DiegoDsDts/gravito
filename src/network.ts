@@ -119,8 +119,8 @@ export class Room {
   updateLanguage() {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'language', language }))
   }
-  configure(rounds: number, randomPoles: boolean, permanentAI: boolean) {
-    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, randomPoles, permanentAI })
+  configure(rounds: number, cardCount: number, permanentAI: boolean) {
+    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, cardCount, permanentAI })
   }
   addAI(pin: string) { if (this.state) this.send({ type: 'ai-add', roundId: this.state.roundId, pin }) }
   manageAI(type: 'ai-remove' | 'ai-retry' | 'ai-abandon') {

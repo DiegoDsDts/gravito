@@ -9,12 +9,12 @@ import logo from './logo.svg?raw'
 import { Room } from './network'
 import { sortable } from './sort'
 import { RoundBoards } from './round-boards'
-import { closestPair, compareNames, rankingFor } from './scoring'
+import { maxRoundPoints, closestPair, compareNames, rankingFor } from './scoring'
 import { rankingMarkup } from './ranking'
 import { colorForGap } from './card-colors'
 import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
-import { validAIPin, validName, validLanguage, type RevealedWord, type State, type Player } from './protocol'
+import { minCards, maxCards, validAIPin, validName, validLanguage, type RevealedWord, type State, type Player } from './protocol'
 
 atmosphere()
 const offlinePractice = $('#offline-practice')
@@ -236,29 +236,28 @@ function lobby(s: State, me: string) {
   else if (bot && !s.aiAvailable) hint = t('GravitAI is unavailable. You can remove it from the room.')
   else if (!canStart) hint = t('Waiting for the other players…')
   else if (solo) hint = t('Solo practice without scoring.')
-  const poleMode = s.randomPoles ? t('Two poles drawn separately') : t('Classic pairs')
+  const setting = (id: string, label: string, value: number, min: number, max: number) =>
+    `<label>${label} ${host ? `<select id="${id}" aria-label="${label}">${Array.from({ length: max - min + 1 }, (_, i) =>
+      `<option ${i + min === value ? 'selected' : ''}>${i + min}</option>`).join('')}</select>` : value}</label>`
   show(`<section class="panel">
     <h1>${t('Room')}</h1>
     <p class="muted">${t('Share the code with the other players')}</p>
     <button id="copy" aria-label="${t('Copy code')}"><b class="code-pairs">${codePairs(room!.code)}</b>
       <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg></button>
-    <div class="row"><b>${t('Players')} (${s.players.length})</b>
-      <label>${t('Rounds')} ${host ? `<select id="round-count" aria-label="${t('Rounds')}">${Array.from({ length: 30 }, (_, i) =>
-        `<option ${i + 1 === s.rounds ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : s.rounds}</label></div>
+    <div class="row game-settings">
+      ${setting('round-count', t('Rounds'), s.rounds, 1, 30)}
+      ${setting('card-count', t('Cards'), s.cardCount, minCards, maxCards)}
+    </div>
+    <div class="row"><b>${t('Players')} (${s.players.length})</b></div>
     ${s.players.map((p, i) => `<div class="row person">
       <span>${avatar(p.name)}${escape(p.name)}${p.id === me ? t(' (you)') : ''}</span>
-      ${p.ai ? host ? `<button id="ai-remove">${t('Remove AI')}</button>` : `<small>AI</small>` :
+      ${p.ai ? host ? `<label class="master-option">${t('Always Master')}
+        <input type="checkbox" id="permanent-ai" role="switch" ${s.permanentAI ? 'checked' : ''}>
+      </label><button id="ai-remove" aria-label="${t('Remove AI')}" title="${t('Remove AI')}">×</button>` :
+        `<small>${s.permanentAI ? t('Always Master') : 'AI'}</small>` :
         !p.online && host ? `<button data-remove="${p.id}">${t('Remove')}</button>` :
         `<small>${i === 0 ? 'Host' : p.online ? 'Online' : 'Offline'}</small>`}
       </div>`).join('')}
-    ${host ? `<label class="row pole-option">
-      <span><span id="pole-option-label">${t('Random poles')}</span> <small id="pole-mode">${poleMode}</small></span>
-      <input type="checkbox" id="random-poles" role="switch" aria-labelledby="pole-option-label" aria-describedby="pole-mode" ${s.randomPoles ? 'checked' : ''}>
-    </label>` : `<p class="muted">${poleMode}</p>`}
-    ${bot && host ? `<label class="row pole-option">
-      <span>${t('GravitAI is always the Master')}<small>${t('Only human players score points')}</small></span>
-      <input type="checkbox" id="permanent-ai" role="switch" ${s.permanentAI ? 'checked' : ''}>
-    </label>` : bot && s.permanentAI ? `<p class="muted">${t('GravitAI is always the Master')}</p>` : ''}
     ${host && s.aiAvailable && !bot && s.players.length < 20 ? `<button type="button" class="outline" id="ai-add">${t('Add AI')}</button>` : ''}
     ${host ? `<button class="primary" ${canStart ? '' : 'disabled'}>${solo ? t('Start practice') : t('Start game')}</button>` : ''}
     <p class="muted">${hint}</p>
@@ -266,11 +265,11 @@ function lobby(s: State, me: string) {
   $('#copy').onclick = copyCode
   if (host) {
     const rounds = $<HTMLSelectElement>('#round-count')
-    const randomPoles = $<HTMLInputElement>('#random-poles')
+    const count = $<HTMLSelectElement>('#card-count')
     const permanent = main.querySelector<HTMLInputElement>('#permanent-ai')
-    const configure = () => room?.configure(+rounds.value, randomPoles.checked, !!permanent?.checked)
+    const configure = () => room?.configure(+rounds.value, +count.value, !!permanent?.checked)
     if (permanent) permanent.onchange = configure
-    rounds.onchange = randomPoles.onchange = configure
+    rounds.onchange = count.onchange = configure
     $('main .primary').onclick = () => room?.next()
     const add = main.querySelector<HTMLButtonElement>('#ai-add')
     if (add) {
@@ -315,7 +314,7 @@ function sorting(s: State, self: Player, master: Player) {
     <div class="row"><span class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</span>
     ${role}</div>
     <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
-    <div id="cards">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(cardLabel(word))}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
+    <div id="cards" style="--count:${order.length}">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(cardLabel(word))}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
     <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
     <div class="sr" id="position" aria-live="polite"></div>
     <button class="primary confirm-order">${confirmLabel()}</button>
@@ -372,7 +371,6 @@ function roundReview(s: State, me: string) {
       <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
       <aside id="ai-explanation" aria-live="polite" hidden>
         <strong>✦ GravitAI</strong><div></div>
-        <small>${t('Select a revealed card to read its explanation.')}</small>
       </aside>
       <div id="recap-controls"></div>
       <div id="interrupt"></div>
@@ -398,20 +396,31 @@ function roundReview(s: State, me: string) {
 }
 
 let lastCelebration = ''
+function scoreChart(s: State) {
+  const max = maxRoundPoints(s.cardCount)
+  return `<ol class="score-chart">${s.roundScores.map((points, index) => {
+    const fraction = points / max
+    return `<li><span>${t('Round')} ${s.turn - s.roundScores.length + index + 1}</span>
+      <div class="track"><div style="width:${fraction * 100}%;background:hsl(${fraction * 133} 60% 59%)"></div></div>
+      <b>${points} / ${max}</b></li>`
+  }).join('')}</ol>`
+}
+
 function roundSummary(s: State) {
   const end = s.turn === s.rounds
   const aiDisabled = !s.aiAvailable && s.players.some(p => p.ai)
   const ranking = rankingFor(s)
   const winners = ranking.filter(p => p.points === ranking[0].points)
-  const outcome = s.players.length === 2 ? t('Total score · ') + ranking[0].points :
+  const duo = s.players.length === 2
+  const outcome = duo ? t('Total score · ') + ranking[0].points :
     (winners.length > 1 ? t('Tie · ') : t('Winner · ')) + winners.map(p => escape(p.name)).join(', ')
-  const pair = closestPair(s.results)
+  const pair = duo ? undefined : closestPair(s.results)
   const pairPlayers = pair?.ids.map(id => s.players.find(p => p.id === id)!)
     .sort((a, b) => compareNames(a.name, b.name)) ?? []
   show(`<section class="panel round-summary">
     <div class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</div>
     <h2 id="summary-title">${t('Round summary')}</h2>
-    ${pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
+    ${duo ? scoreChart(s) : pair ? `<button id="pair-open" class="affinity" aria-haspopup="dialog">
       <span class="binary">${pairPlayers.map(p => avatar(p.name)).join('')}</span>
       <strong>${t('Closest pair this round')}</strong>
       <span class="affinity-names">${pairPlayers.map(p => escape(p.name)).join(t(' and '))}</span>
@@ -421,9 +430,9 @@ function roundSummary(s: State) {
       <h3>${t('Closest pair this round')}</h3>
       <p>${t('No single pair was the closest match.')}</p>
     </div>`}
-    ${end ? `<p class="round-outcome">${outcome}</p>` : ''}
-    <div class="row"><b>${end ? t('Final standings') : t('Standings')}</b><small>${t('Total points')}</small></div>
-    ${rankingMarkup(ranking)}
+    ${end || duo ? `<p class="round-outcome">${outcome}</p>` : ''}
+    ${duo ? '' : `<div class="row"><b>${end ? t('Final standings') : t('Standings')}</b><small>${t('Total points')}</small></div>
+    ${rankingMarkup(ranking)}`}
     ${s.revealed?.some(item => item.explanations) ? `<details class="ai-history">
       <summary>✦ ${t('GravitAI explanations')}</summary>
       ${s.revealed.filter(item => item.explanations).map(item =>
@@ -453,7 +462,7 @@ function showPairComparison(state: State, players: Player[]) {
           <h3>${escape(player.name)}</h3>
           <ol class="board-cards">${order.map((word, position) => {
             const gap = Math.abs(position - otherOrder.indexOf(word))
-            return `<li style="background-color:${colorForGap(gap)}">${escape(cardLabel(word))}</li>`
+            return `<li style="background-color:${colorForGap(gap, state.words.length)}">${escape(cardLabel(word))}</li>`
           }).join('')}</ol>
         </section>`
       }).join('')}
@@ -464,7 +473,7 @@ function showPairComparison(state: State, players: Player[]) {
 
 function updateRanking(state: State | undefined) {
   currentState = state
-  const available = !!state && state.players.length > 1
+  const available = !!state && state.players.length > 2
   $('#ranking-open').hidden = !available
   const dialog = $<HTMLDialogElement>('#ranking-dialog')
   if (!available && dialog.open) dialog.close()
@@ -504,7 +513,7 @@ function render(state: State, me: string) {
   if (state.phase === 'lobby') {
     const focused = document.activeElement?.id
     lobby(state, me)
-    if (focused === 'round-count' || focused === 'random-poles' || focused === 'permanent-ai')
+    if (focused === 'round-count' || focused === 'card-count' || focused === 'permanent-ai')
       document.getElementById(focused)?.focus({ preventScroll: true })
     return
   }

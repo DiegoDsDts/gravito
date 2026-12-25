@@ -229,7 +229,7 @@ export class GameRoom extends DurableObject<Env> {
           if (message.permanentAI && !bot) return
           if (message.permanentAI !== undefined) state.permanentAI = message.permanentAI
           state.rounds = message.rounds
-          state.randomPoles = message.randomPoles
+          state.cardCount = message.cardCount
           break
         case 'summary':
           if (state.phase !== 'results') return
@@ -405,13 +405,16 @@ export class GameRoom extends DurableObject<Env> {
     const aiAvailable = enabled(this.env)
     const aiStatus = this.ai?.status === 'failed' ? {
       state: 'failed' as const, canRetry: this.ai.attempt < 2 && aiAvailable, message: this.ai.message!,
-    } : this.ai && this.ai.status !== 'done' ? {
-      state: 'pending' as const, canRetry: false, message: 'GravitAI is sorting the words…',
     } : undefined
-    // Only the recipient ID varies across sockets. Encode the public state once.
-    const state = JSON.stringify({ ...game.state, aiAvailable, aiStatus })
+    const visible = JSON.stringify({ ...game.state, aiAvailable, aiStatus })
+    // Only confirmed players see who is still sorting.
+    const sorting = game.state.phase === 'sorting'
+      ? JSON.stringify({ ...game.state, aiAvailable, players: game.state.players.map(p => ({ ...p, ready: false })) })
+      : undefined
+    const confirmed = new Set(game.state.players.filter(p => p.ready).map(p => p.id))
     for (const socket of this.ctx.getWebSockets()) {
       const me = this.member(socket)
+      const state = sorting && me && !confirmed.has(me) ? sorting : visible
       if (me && players.has(me) && socket.readyState === WebSocket.OPEN)
         socket.send(`{"type":"state","me":${JSON.stringify(me)},"state":${state}}`)
     }

@@ -4,7 +4,7 @@ const haptics = document.querySelector<HTMLInputElement>('#haptics')!
 const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches
 haptics.parentElement!.hidden = !mobile || typeof navigator.vibrate !== 'function'
 let audio: AudioContext | undefined
-const notes = [880, 740, 659, 554, 494, 440, 370] // A major pentatonic
+const notes = [880, 740, 659, 554, 494, 440, 370, 330, 277] // A major pentatonic
 for (const control of [sound, haptics]) {
   const key = 'gravito:' + control.id
   try { control.checked = localStorage.getItem(key) !== 'off' } catch {}
@@ -96,14 +96,14 @@ export function displace(card: HTMLElement) {
   ], {id: 'bounce', duration: 225, easing: 'ease-out'})
 }
 
-export function lift(card: HTMLElement, list: HTMLElement, index: number) {
+export function lift(card: HTMLElement, list: HTMLElement, index: number, lastSlot: number) {
   let slot = index
   const poles = list.parentElement!.querySelectorAll<HTMLElement>('.pole')
   function highlight() {
-    card.style.setProperty('--charge', accents[slot])
+    card.style.setProperty('--charge', accents[Math.round(slot * (accents.length - 1) / lastSlot)])
     if (quiet.matches) return
-    poles[0].style.setProperty('--pull', String(Math.max(0, 1 - slot / 3)))
-    poles[1].style.setProperty('--pull', String(Math.max(0, slot / 3 - 1)))
+    poles[0].style.setProperty('--pull', String(Math.max(0, 1 - 2 * slot / lastSlot)))
+    poles[1].style.setProperty('--pull', String(Math.max(0, 2 * slot / lastSlot - 1)))
   }
   tone(notes[index] / 2, .11)
   highlight()

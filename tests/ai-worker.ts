@@ -45,7 +45,9 @@ export class GameRoom extends Room {
     const languages: string[] = body.text.format.schema.properties.placements.items.properties.explanations.required
     if (url !== 'https://api.openai.com/v1/responses' || body.store !== false ||
       init?.redirect !== 'manual' || init?.signal === undefined ||
-      !/^Poles: .+, .+\nWords: .+\nLanguages: .+$/.test(body.input) || words.length !== 7)
+      !/^Poles: .+, .+\nWords: .+\nLanguages: .+$/.test(body.input) || words.length < 3 || words.length > 9 ||
+      body.text.format.schema.properties.placements.maxItems !== words.length ||
+      !body.instructions.includes(`position ${words.length} most toward the second`))
       return new Response(null, { status: 400 })
     await new Promise(resolve => setTimeout(resolve, mode === 'slow' ? 3500 : 300))
     if (mode === 'outage') return new Response(null, { status: 503 })

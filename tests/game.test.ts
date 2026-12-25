@@ -13,8 +13,8 @@ const deck = { words, pairs: [['A', 'B'] as [string, string]] }
 test('Both languages identify the same cards, including shared words and poles', () => {
   const csv = (name: string) => readFileSync('src/data/' + name + '.csv', 'utf8')
   const { words, pairs } = readDeck(csv('words'), csv('poles'))
-  assert.equal(words.length, 664)
-  assert.equal(pairs.length, 200)
+  assert.equal(words.length, 704)
+  assert.equal(pairs.length, 220)
   const labels = new Map<string, string>()
   for (const card of [...words, ...pairs.flat()]) {
     assert.equal(card.length, 2)
@@ -112,20 +112,17 @@ test('Two players share a score', () => {
   assert.ok(!isRequest({ type:'next' }))
 })
 
-test('Classic pairs can flip and random poles can come from different pairs', t => {
+test('Pole pairs stay together and can flip', t => {
   const pairs: [string, string][] = [['A', 'B'], ['C', 'D']]
   const cases = [
-    { randomPoles: false, draws: [0, 0.1], expected: ['A', 'B'] },
-    { randomPoles: false, draws: [0, 0.9], expected: ['B', 'A'] },
-    { randomPoles: true, draws: [0, 0.6], expected: ['A', 'C'] },
-    { randomPoles: true, draws: [0.6, 0], expected: ['C', 'A'] }
+    { draws: [0, 0.1], expected: ['A', 'B'] },
+    { draws: [0, 0.9], expected: ['B', 'A'] },
   ]
   let draws: number[] = []
   t.mock.method(Math, 'random', () => draws.shift() ?? 0)
-  for (const { randomPoles, draws: inputs, expected } of cases) {
+  for (const { draws: inputs, expected } of cases) {
     const game = new Game('Ada', { words, pairs })
     game.join('Leo')
-    game.state.randomPoles = randomPoles
     game.reset()
     draws = [...inputs]
     game.next()
@@ -202,6 +199,39 @@ test('Permanent AI provides the reference across rounds and stays out of standin
   game.reset()
   game.remove(bot.id)
   assert.equal(game.state.permanentAI, false)
-  assert.ok(!isRequest({ type: 'configure', roundId: '', rounds: 2, randomPoles: false, permanentAI: 'yes' }))
+  assert.ok(!isRequest({ type: 'configure', roundId: '', rounds: 2, cardCount: 7, permanentAI: 'yes' }))
   assert.ok(!isRequest({ type: 'language', language: 'invented' }))
+})
+
+test('All card counts support alternating reveals, normalized scores, history and reset', () => {
+  for (const [i, max] of [4, 8, 12, 18, 24, 32, 40].entries()) {
+    const cardCount = i + 3
+    assert.ok(isRequest({ type: 'configure', roundId: '', rounds: 1, cardCount }))
+    const game = new Game('Ada', { ...deck, words: [...'abcdefghi'] })
+    game.join('Leo')
+    game.state.cardCount = cardCount
+    for (const reverse of [false, true]) {
+      game.next()
+      const { players, master, roundId, words } = game.state
+      assert.equal(words.length, cardCount)
+      assert.equal(distance(words, [...words].reverse()), max)
+      assert.ok(!game.submit(master, roundId, words.slice(1)))
+      for (const p of players)
+        assert.ok(game.submit(p.id, roundId, reverse && p.id !== master ? [...words].reverse() : words))
+      const remaining = words.map((_, j) => j)
+      for (let step = 0; remaining.length; step++) {
+        const position = step % 2 ? remaining.pop()! : remaining.shift()!
+        assert.deepEqual(nextReveals(game.state), [position])
+        assert.ok(game.reveal(master, roundId, position, step))
+      }
+      assert.equal(game.state.phase, 'results')
+      assert.equal(rankingFor(game.state)[0].points, max)
+    }
+    assert.deepEqual(game.state.roundScores, [max, 0])
+    game.reset()
+    assert.deepEqual(game.state.roundScores, [])
+    assert.equal(game.state.cardCount, cardCount)
+  }
+  for (const cardCount of [2, 10, 4.5, '7', null])
+    assert.ok(!isRequest({ type: 'configure', roundId: '', rounds: 1, cardCount }))
 })

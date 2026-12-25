@@ -75,7 +75,7 @@ for (const count of [2,3,4]) {
         expect(await page.locator('#cards button').allTextContents()).toEqual(await host.locator('#cards button').allTextContents())
         expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
       }
-      if (turn === 0) {
+      if (turn === 0 && count > 2) {
         const guest = pages[1]
         await guest.getByRole('button', { name: 'Standings', exact: true }).click()
         await expect(guest.locator('#ranking-dialog .person b')).toHaveText(Array(count).fill('0'))
@@ -131,10 +131,13 @@ for (const count of [2,3,4]) {
       await host.getByRole('button', { name: 'Round summary' }).click()
       for (const page of pages) {
         await expect(page.locator('#summary-title')).toHaveText('Round summary')
-        if (count === 4) {
+        if (count === 2) {
+          await expect(page.locator('.affinity, main .ranking-list, #ranking-open:visible')).toHaveCount(0)
+          await expect(page.locator('.score-chart b')).toHaveText(Array(turn + 1).fill('12 / 24'))
+        } else if (count === 4) {
           await expect(page.locator('.affinity')).toHaveText(/No single pair was the closest match/)
         } else {
-          await expect(page.locator('.affinity-names')).toHaveText(count === 2 ? 'Ada and Bruno' : 'Bruno and Carla')
+          await expect(page.locator('.affinity-names')).toHaveText('Bruno and Carla')
         }
       }
       if (turn+1<count) await host.getByText('Next round').click()
@@ -204,7 +207,7 @@ test('Automatic reconnection, drafts, submissions and results after reload', asy
   await host.getByRole('button', { name: 'Round summary' }).click()
   await expect(guest.locator('#summary-title')).toBeVisible()
   await guest.reload()
-  await expect(guest.locator('.affinity-names')).toHaveText('Ada and Bruno')
+  await expect(guest.locator('.score-chart b')).toHaveText('14 / 24')
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await expect(host.locator('h1')).toHaveText('Gravito')
@@ -456,9 +459,8 @@ test('Mixed-language rooms preserve cards, drafts and scores across language cha
   const labels = italian
   await expect(guest.locator('.is-master .card-front')).toHaveText(labels)
   await host.getByRole('button', { name: 'Round summary' }).click()
-  await guest.locator('#pair-open').click()
-  await expect(guest.locator('#pair-title')).toHaveText('Confronto della coppia')
-  await expect(guest.locator('.pair-board').first().locator('li')).toHaveText(labels)
+  await expect(guest.locator('.score-chart')).toContainText('Turno 1')
+  await expect(guest.locator('.score-chart b')).toHaveText('24 / 24')
   await guest.close()
   await host.close()
 })
@@ -536,15 +538,19 @@ test('Permanent GravitAI and next-round language preference', async ({ browser }
   await host.locator('#ai-form button').click()
   await expect(option).toBeVisible()
   await expect(option).not.toBeChecked()
+  await expect(host.locator('.person #permanent-ai')).toHaveCount(1)
   await option.check()
+  await host.getByLabel('Cards', { exact: true }).selectOption('9')
   await host.getByLabel('Rounds').selectOption('2')
   await host.getByText('Start game').click()
   for (const turn of [1, 2]) {
+    await expect(host.locator('#cards button')).toHaveCount(9)
+    await expect(host.locator('#interrupt')).toBeEmpty()
     await expect(host.locator('.master-badge')).toContainText('GravitAI')
     await host.locator('main .primary').click()
     await expect(host.locator('.reveal-action:visible')).toHaveCount(1)
     if (turn === 1) await chooseLanguage(host, 'it')
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       await host.locator('.reveal-action:visible').click()
       await expect(host.locator('.explain-card')).toHaveCount(2 * (i + 1))
     }
@@ -553,14 +559,36 @@ test('Permanent GravitAI and next-round language preference', async ({ browser }
     const rows = await host.locator('.board-cards').evaluateAll(boards => boards.map(b => b.getBoundingClientRect().top))
     expect(rows[0]).toBeCloseTo(rows[1])
     const revealed = frames.get(host)!.map(frame => JSON.parse(frame).state)
-      .find(s => s?.turn === turn && s.revealed?.length === 7)
+      .find(s => s?.turn === turn && s.revealed?.length === 9)
     expect(Object.keys(revealed.revealed[0].explanations)).toEqual([turn === 1 ? 'en' : 'it'])
     await host.locator('#recap-controls button').click()
-    await expect(host.locator('main .ranking-list li')).toHaveCount(1)
-    await expect(host.locator('main .ranking-list')).toContainText('Ada')
+    await expect(host.locator('main .ranking-list')).toHaveCount(0)
+    await expect(host.locator('.score-chart b')).toHaveText(Array(turn).fill('0 / 40'))
     await host.locator('main .primary').click()
   }
   await host.locator('#ai-remove').click()
   await expect(option).toHaveCount(0)
+  await host.close()
+})
+
+test('Three cards, static edge poles and a full bar for matching orders', async ({ browser }) => {
+  const host = await enter(browser, 'Nina')
+  await host.setViewportSize({ width: 1280, height: 800 })
+  const guest = await enter(browser, 'Pio', await host.locator('#copy b').innerText())
+  await host.locator('#card-count').selectOption('3')
+  await expect(guest.locator('.game-settings')).toContainText('Cards 3')
+  await expect(host.locator('.mass canvas').first()).toBeVisible()
+  await host.getByText('Start game').click()
+  await expect(host.locator('#cards button')).toHaveCount(3)
+  await expect(host.locator('.mass').first()).toBeVisible()
+  await expect(host.locator('.mass canvas').first()).toBeHidden()
+  await host.locator('.confirm-order').click()
+  await expect(host.locator('.mass canvas').first()).toBeVisible()
+  await guest.locator('.confirm-order').click()
+  for (const i of [1, 3, 2]) await host.getByRole('button', { name: 'Reveal card ' + i }).click()
+  await host.getByRole('button', { name: 'Round summary' }).click()
+  await expect(guest.locator('.score-chart b')).toHaveText('4 / 4')
+  await expect(guest.locator('.track div')).toHaveJSProperty('offsetWidth', await guest.locator('.track').evaluate(el => el.clientWidth))
+  await guest.close()
   await host.close()
 })

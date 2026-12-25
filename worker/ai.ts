@@ -1,5 +1,5 @@
 import { compareNames } from '../src/scoring'
-import { validAIPin, languageNames, type Explanations, type Language } from '../src/protocol'
+import { validCardCount, validAIPin, languageNames, type Explanations, type Language } from '../src/protocol'
 
 export interface AISettings {
   AI_ENABLED?: string
@@ -24,7 +24,7 @@ export interface RoundInput {
 const defaultModel = 'gpt-6-luna'
 const maxBodyBytes = 4096
 const maxInputTokens = 8192
-const maxOutputTokens = 768
+const maxOutputTokens = 1024
 export const timeoutMs = 12_000
 
 // Explicit operator-verified upper rates in nanodollars/token. Never reuse
@@ -46,26 +46,20 @@ export function enabled(settings: AISettings) {
     ['true', 'false'].includes(settings.AI_ACCEPTANCE ?? '')
 }
 
-const rules = `Rank the seven supplied words according to their relative
-semantic and conceptual association with the two supplied poles.
+function instructions(count: number) {
+  return `Rank the ${count} English words along a single axis from the first pole (top) to the second (bottom).
+The input is alphabetical. Ignore its order. Use each word once, preserving its spelling.
 
-The words are provided in alphabetical order, which carries
-no semantic significance and must not influence the ranking.
+Compare each word's association with the top pole relative to the bottom pole.
+Return placements top to bottom: position 1 leans most toward the first pole, position ${count} most toward the second.
+Moving down the list, the relative pull of the first pole must decrease. Place balanced words near the center.
 
-Rank from the strongest relative association with the first
-pole to the strongest relative association with the second pole.
-Place words with balanced associations nearer the middle.
-
-Use each word exactly once, preserving its original spelling.
-
-For each word, explain its placement in each requested language,
-using no more than 20 words per language.
-
-Provide natural, self-contained explanations that directly
-express the underlying associations. Avoid generic statements
-and unnecessary introductory phrases.
-
-For each word, all language versions must convey the same reasoning.`
+Explain the concrete association behind each placement in at most 20 words per requested language.
+Focus on the dominant link, especially near either end. Adjacent words can favor the same pole strongly.
+Mention both poles only for genuinely mixed associations. Never invent a counterargument to justify a rank.
+Use natural, self-contained sentences with the same reasoning across languages. Omit rank numbers and introductions.
+Before answering, check each explanation against its position and correct any reversed or inconsistent placements.`
+}
 
 function strictObject(properties: Record<string, unknown>) {
   return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties }
@@ -74,11 +68,11 @@ function strictObject(properties: Record<string, unknown>) {
 export function prepare(input: RoundInput, settings: AISettings) {
   const { poles, languages } = input
   const words = [...input.words].sort(compareNames)
-  if (!enabled(settings) || words.length !== 7 || new Set(words).size !== 7 ||
+  if (!enabled(settings) || !validCardCount(words.length) || new Set(words).size !== words.length ||
       !languages.length || new Set(languages).size !== languages.length) return
   const schema = strictObject({
     placements: {
-      type: 'array', minItems: 7, maxItems: 7,
+      type: 'array', minItems: words.length, maxItems: words.length,
       items: strictObject({
         word: { type: 'string', enum: words },
         explanations: strictObject(Object.fromEntries(languages.map(code => [code, { type: 'string' }]))),
@@ -86,8 +80,8 @@ export function prepare(input: RoundInput, settings: AISettings) {
     },
   })
   const body = JSON.stringify({
-    model: settings.AI_MODEL ?? defaultModel, instructions: rules, store: false, service_tier: 'default',
-    reasoning: { effort: 'none' }, max_output_tokens: maxOutputTokens,
+    model: settings.AI_MODEL ?? defaultModel, instructions: instructions(words.length), store: false, service_tier: 'default',
+    reasoning: { effort: 'none' }, max_output_tokens: Math.min(maxOutputTokens, 64 + words.length * (20 + 44 * languages.length)),
     input: `Poles: ${poles.join(', ')}
 Words: ${words.join(', ')}
 Languages: ${languages.map(code => languageNames[code]).join(', ')}`,
@@ -113,8 +107,8 @@ function shortExplanation(value: unknown) {
 export function validate(text: string, words: string[], languages: Language[]): Decision | undefined {
   let payload: { placements?: { word: string, explanations: Explanations }[] } | null
   try { payload = JSON.parse(text) } catch { return }
-  if (!Array.isArray(payload?.placements) || payload.placements.length !== 7 ||
-      Object.keys(payload).length !== 1 || words.length !== 7 || !languages.length) return
+  if (!Array.isArray(payload?.placements) || payload.placements.length !== words.length ||
+      Object.keys(payload).length !== 1 || !validCardCount(words.length) || !languages.length) return
   const order: string[] = []
   const explanations: Decision['explanations'] = Object.create(null)
   for (const item of payload.placements) {

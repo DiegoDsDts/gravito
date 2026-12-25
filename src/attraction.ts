@@ -14,6 +14,8 @@ export function attraction(list: HTMLElement) {
   const board = list.parentElement!
   const poles = board.querySelectorAll<HTMLElement>('.pole')
   const dots = Array.from(list.querySelectorAll<HTMLElement>('.body'))
+  const lastSlot = dots.length - 1
+  const center = lastSlot / 2
   let axis = 0, middle = 0, extent = 0, radius = 0
   let frame = 0, last = 0
   let position: number | undefined
@@ -31,7 +33,7 @@ export function attraction(list: HTMLElement) {
   function size() {
     if (!list.isConnected) return stop()
     const bounds = list.getBoundingClientRect()
-    step = (dots[6].parentElement!.offsetTop - dots[0].parentElement!.offsetTop) / 6
+    step = (dots[lastSlot].parentElement!.offsetTop - dots[0].parentElement!.offsetTop) / lastSlot
     const upper = poles[0].getBoundingClientRect()
     const lower = poles[1].getBoundingClientRect()
     radius = parseFloat(getComputedStyle(dots[0].parentElement!).gridTemplateColumns) / 2
@@ -64,15 +66,15 @@ export function attraction(list: HTMLElement) {
     strength += ((held ? 1 : 0) - strength) * (1 - Math.exp(-dt * 11))
     if (quiet.matches) strength = 0
     if (held && position !== undefined) {
-      well = middle + (position - 3) * step
+      well = middle + (position - center) * step
       const r = radius * .43
       // Only adjacent slots can form a bridge. Use the same coordinates
       // as the drag handler without forcing a layout during animation.
       const slot = Math.round(position)
       for (const neighbour of [slot - 1, slot + 1]) {
-        if (neighbour < 0 || neighbour > 6) continue
-        const size = radius * .153 * (1 + Math.abs(3 - neighbour) ** 1.5 * .15)
-        bridge(well, r, middle + (neighbour - 3) * step, size, position < 3 ? cool : warm)
+        if (neighbour < 0 || neighbour > lastSlot) continue
+        const size = radius * .153 * (1 + Math.abs(center - neighbour) ** 1.5 * .15)
+        bridge(well, r, middle + (neighbour - center) * step, size, position < center ? cool : warm)
       }
       for (const side of [-1, 1]) {
         bridge(well, r, middle + side * extent, radius, side < 0 ? cool : warm)
