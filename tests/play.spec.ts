@@ -39,7 +39,12 @@ async function chooseLanguage(page: Page, language: 'it' | 'en') {
   await page.locator('#settings button').click()
 }
 
+async function waitForSorting(page: Page) {
+  await expect(page.locator('.board:not([inert]) #cards')).toBeVisible({ timeout: 10000 })
+}
+
 async function drag(page: Page) {
+  await waitForSorting(page)
   const first = page.locator('#cards button').first()
   const last = page.locator('#cards button').last()
   const a = (await first.boundingBox())!
@@ -171,9 +176,11 @@ test('Automatic reconnection, drafts, submissions and results after reload', asy
   await expect(guest.locator('#room-code')).toHaveText(code)
   await expect(guest.locator('html')).toHaveCSS('overscroll-behavior-y', 'none')
   const guestCard = guest.locator('#cards button').first()
+  await waitForSorting(guest)
   await guestCard.press('ArrowDown')
   const guestLabel = await guestCard.getAttribute('aria-label')
   await guest.reload()
+  await waitForSorting(guest)
   await expect(guest.getByRole('button', { name: guestLabel! })).toBeVisible()
   await guest.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(guest.getByText('Waiting for others')).toBeVisible()
@@ -187,6 +194,7 @@ test('Automatic reconnection, drafts, submissions and results after reload', asy
   await expect(card.locator('span')).toHaveText('7')
   const hostLabel = await card.getAttribute('aria-label')
   await host.reload()
+  await waitForSorting(host)
   await expect(host.locator('#room-code')).toHaveText(code)
   await expect(host.getByRole('button', { name: hostLabel! })).toBeVisible()
   await expect(guest.getByText('Waiting for others')).toBeVisible()
@@ -251,6 +259,7 @@ test('Manifest, cache and offline startup', async () => {
   await page.locator('#offline-practice').click()
   for (let turn = 1; turn <= 5; turn++) {
     await expect(page.locator('#cards button')).toHaveCount(7)
+    await waitForSorting(page)
     await page.locator('#cards button').first().press('ArrowDown')
     await page.locator('.confirm-order').click()
     await page.getByRole('button', { name: turn === 5 ? 'Finish practice' : 'Next round' }).click()
@@ -367,6 +376,7 @@ test('Ten players, offline recovery and Master rotation', async ({ browser }) =>
   await expect(host.getByText('Players (10)', { exact: true })).toBeVisible()
 
   await host.getByText('Start game').click()
+  await waitForSorting(firstGuest)
   await firstGuest.locator('#cards button').first().press('ArrowDown')
   const draft = await firstGuest.locator('#cards button').first().getAttribute('aria-label')
   await firstGuest.waitForFunction(() => !!navigator.serviceWorker.controller)
@@ -408,16 +418,19 @@ test('Offline practice keeps a disconnected player’s room and draft', async ({
   const code = await host.locator('#copy b').innerText()
   await host.getByText('Start practice').click()
   const card = host.locator('#cards button').first()
+  await waitForSorting(host)
   await card.press('ArrowDown')
   const draft = await card.getAttribute('aria-label')
   await host.context().setOffline(true)
   await host.locator('#offline-practice').click()
   await expect(host.locator('#room-code')).toBeHidden()
+  await waitForSorting(host)
   await card.press('ArrowDown')
   await host.context().setOffline(false)
   await host.locator('#leave').click()
   await host.locator('#confirm button[value=ok]').click()
   await expect(host.locator('#room-code')).toHaveText(code)
+  await waitForSorting(host)
   await expect(host.getByRole('button', { name: draft!, exact: true })).toBeVisible()
   await host.close()
 })
@@ -443,6 +456,7 @@ test('Mixed-language rooms preserve cards, drafts and scores across language cha
   await expect(cards).toHaveCount(7)
   const italian = await cards.locator('b').allTextContents()
   const poles = await guest.locator('.pole').allTextContents()
+  await waitForSorting(guest)
   await cards.first().press('ArrowDown')
   await chooseLanguage(guest, 'en')
   await expect(cards.nth(1)).toHaveAttribute('aria-label', /position 2$/)
@@ -496,6 +510,7 @@ test('Sound preferences, reduced motion and sorting on a small screen', async ({
   await page.getByText('Start practice').click()
   await page.waitForSelector('#cards')
   await page.reload()
+  await waitForSorting(page)
   const card = page.locator('#cards button').first()
   await expect(card).toBeVisible()
   await expect(page.locator('#cards .body')).toHaveCount(7)
