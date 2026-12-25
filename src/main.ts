@@ -1,6 +1,6 @@
 import { languagePicker, localizePage } from './localize'
 import { Game } from './engine'
-import { cardLabel, practiceDeck } from './cards'
+import { cardLabel, practiceDeck, setRoundCards } from './cards'
 import { language, setLanguage, t, translateMessage } from './i18n'
 import './style.css'
 import { avatar, atmosphere } from './universe'
@@ -520,6 +520,7 @@ function trainingSummary(s: State) {
 }
 
 function render(state: State, me: string) {
+  setRoundCards(state.cardLabels)
   redraw = () => {
     // Rebuild translated markup without changing the socket, round or private order.
     main.replaceChildren()

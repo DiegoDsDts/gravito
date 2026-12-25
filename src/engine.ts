@@ -9,6 +9,7 @@ export function samePlayerName(a: string, b: string) {
 }
 
 export interface Deck {
+  labels?: ReadonlyMap<string, [string, string]>
   words: string[]
   pairs: [string, string][]
 }
@@ -37,6 +38,17 @@ export class Game {
     this.state.cardCount ??= defaultCardCount
     this.state.roundScores ??= []
     this.orders = new Map(saved?.orders)
+    if (saved && !this.state.cardLabels) this.setCardLabels()
+  }
+
+  // Keep the translations with the round even if a later deployment changes the deck.
+  private setCardLabels() {
+    const labels = this.deck.labels
+    if (!labels || this.state.phase === 'lobby') return
+    this.state.cardLabels = [...this.state.poles, ...this.state.words].flatMap(key => {
+      const card = labels.get(key)
+      return card ? [card] : []
+    })
   }
 
   snapshot(): GameSnapshot {
@@ -82,6 +94,7 @@ export class Game {
     const master = s.permanentAI ? s.players.find(p => p.ai)! : s.players[s.turn % s.players.length]
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
       master: master.id, poles, words, revealed: [], results: [], summaryShown: false }
+    this.setCardLabels()
   }
 
   private drawPoles(): [string, string] {

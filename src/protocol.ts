@@ -35,6 +35,7 @@ export interface RevealedWord {
 }
 
 export interface State {
+  cardLabels?: [english: string, italian: string][]
   players: Player[]
   aiAvailable?: boolean
   aiStatus?: { state: 'failed', canRetry: boolean, message: string }

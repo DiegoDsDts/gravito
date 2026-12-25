@@ -17,8 +17,19 @@ export function readDeck(words: string, poles: string) {
   }
 }
 
+// Both labels are valid keys because older rooms used Italian for saved orders.
+export function indexCards(cards: Card[]) {
+  const index = new Map<string, Card>()
+  for (const card of cards) {
+    index.set(card[0], card)
+    index.set(card[1], card)
+  }
+  return index
+}
+
 export function gameDeck(cards: ReturnType<typeof readDeck>): Deck {
   return {
+    labels: indexCards([...cards.words, ...cards.pairs.flat()]),
     words: cards.words.map(([english]) => english),
     pairs: cards.pairs.map(([a, b]) => [a[0], b[0]]),
   }

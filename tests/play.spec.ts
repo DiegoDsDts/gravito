@@ -435,6 +435,43 @@ test('Offline practice keeps a disconnected player’s room and draft', async ({
   await host.close()
 })
 
+test('A client with an older deck translates new words and poles from the room', async ({ page }) => {
+  await page.routeWebSocket('**/api/rooms/**', socket => {
+    const server = socket.connectToServer()
+    server.onMessage(data => {
+      if (typeof data !== 'string' || !data.startsWith('{')) return socket.send(data)
+      const frame = JSON.parse(data)
+      const state = frame.state
+      if (state?.phase === 'sorting') {
+        // Simulate two cards introduced after this client was installed.
+        for (const [keys, english, italian] of [
+          [state.words, 'A weather vane', 'Una banderuola'],
+          [state.poles, 'A drawbridge', 'Un ponte levatoio'],
+        ]) {
+          const label = state.cardLabels.find(([key]: string[]) => key === keys[0])
+          keys[0] = label[0] = english
+          label[1] = italian
+        }
+      }
+      socket.send(JSON.stringify(frame))
+    })
+  })
+  await page.goto('./')
+  await page.locator('#name').fill('Ada')
+  await page.locator('main .primary').click()
+  await page.getByText('Start practice').click()
+  await waitForSorting(page)
+  const word = page.locator('#cards b').first()
+  const pole = page.locator('.pole').first()
+  await expect(word).toHaveText('A weather vane')
+  await chooseLanguage(page, 'it')
+  await expect(word).toHaveText('Una banderuola')
+  await expect(pole).toHaveText('Un ponte levatoio')
+  await chooseLanguage(page, 'en')
+  await expect(word).toHaveText('A weather vane')
+  await expect(pole).toHaveText('A drawbridge')
+})
+
 test('Mixed-language rooms preserve cards, drafts and scores across language changes', async ({ browser }) => {
   const host = await enter(browser, 'Ada')
   const code = await host.locator('#copy b').innerText()
@@ -462,6 +499,7 @@ test('Mixed-language rooms preserve cards, drafts and scores across language cha
   await expect(cards.nth(1)).toHaveAttribute('aria-label', /position 2$/)
   await chooseLanguage(guest, 'it')
   await guest.reload()
+  await waitForSorting(guest)
   await expect(cards.nth(1)).toHaveAttribute('aria-label', /posizione 2$/)
   await expect(guest.locator('.pole')).toHaveText(poles)
   await cards.nth(1).press('ArrowUp')

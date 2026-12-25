@@ -1,23 +1,16 @@
 import words from './data/words.csv?raw'
 import poles from './data/poles.csv?raw'
-import { gameDeck, readDeck, type Card } from './deck'
+import { gameDeck, indexCards, readDeck, type Card } from './deck'
 import { language } from './i18n'
 
-// Older rooms use Italian labels. Keep their orders and drafts valid as well.
-const deck = readDeck(words, poles)
-export const practiceDeck = gameDeck(deck)
+export const practiceDeck = gameDeck(readDeck(words, poles))
+let roundCards = indexCards([])
 
-function indexCards() {
-  const index = new Map<string, Card>()
-  for (const card of [...deck.words, ...deck.pairs.flat()]) {
-    index.set(card[0], card)
-    index.set(card[1], card)
-  }
-  return index
+export function setRoundCards(cards: Card[] = []) {
+  roundCards = indexCards(cards)
 }
 
-const cards = indexCards()
-
 export function cardLabel(key: string) {
-  return cards.get(key)?.[language === 'en' ? 0 : 1] ?? key
+  const card = roundCards.get(key) ?? practiceDeck.labels?.get(key)
+  return card?.[language === 'en' ? 0 : 1] ?? key
 }
