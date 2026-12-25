@@ -287,6 +287,29 @@ function lobby(s: State, me: string) {
   }
 }
 
+async function introducePoles(board: HTMLElement) {
+  board.inert = true
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const poles = [...board.querySelectorAll<HTMLElement>('.pole')]
+  const bounds = poles.map(pole => pole.getBoundingClientRect())
+  const scale = Math.min(1.55, (document.documentElement.clientWidth - 32) / Math.max(...bounds.map(b => b.width)))
+  const animations = poles.map((pole, i) => {
+    const rect = bounds[i]
+    const x = (document.documentElement.clientWidth - rect.width) / 2 - rect.left
+    const y = (innerHeight - rect.height) / 2 - rect.top + (i ? 1 : -1) * (rect.height * scale / 2 + 10)
+    return pole.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${scale})` },
+      { transform: 'none' }
+    ], { delay: 4000, duration: reduced ? 0 : 850, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'backwards' })
+  })
+  for (const element of board.querySelectorAll(':scope > :not(.pole-slot)')) {
+    animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }],
+      { delay: reduced ? 4000 : 4450, duration: reduced ? 0 : 400, fill: 'backwards' }))
+  }
+  await Promise.all(animations.map(animation => animation.finished))
+  board.inert = false
+}
+
 function sorting(s: State, self: Player, master: Player) {
   const role = s.players.length === 1 ? t('Practice') : `<strong class="master-badge">${self === master ? t('You are the Master') : 'Master · ' + escape(master.name)}</strong>`
   const fresh = boardId !== s.roundId
@@ -313,13 +336,14 @@ function sorting(s: State, self: Player, master: Player) {
   show(`<section class="board">
     <div class="row"><span class="tag">${t('Round')} ${s.turn} ${t('of')} ${s.rounds}</span>
     ${role}</div>
-    <div class="pole">${escape(cardLabel(s.poles[0]))}</div>
+    <div class="pole-slot"><div class="pole">${escape(cardLabel(s.poles[0]))}</div></div>
     <div id="cards" style="--count:${order.length}">${order.map(word => `<button aria-pressed="false"><i class="body" aria-hidden="true"></i><b>${escape(cardLabel(word))}</b><span></span><i class="grip" aria-hidden="true"></i></button>`).join('')}</div>
-    <div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div>
+    <div class="pole-slot"><div class="pole bottom">${escape(cardLabel(s.poles[1]))}</div></div>
     <div class="sr" id="position" aria-live="polite"></div>
     <button class="primary confirm-order">${confirmLabel()}</button>
     <div id="interrupt"></div>
   </section>`)
+  if (fresh) void introducePoles($('.board'))
   sortable($('#cards'), order, () => {
     if (!practice) saveOrder(s.roundId, order)
   })

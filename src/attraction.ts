@@ -12,7 +12,8 @@ export function attraction(list: HTMLElement) {
   list.append(layer)
   const c = context
   const board = list.parentElement!
-  const poles = board.querySelectorAll<HTMLElement>('.pole')
+  // Measure the fixed layout while the poles animate into place.
+  const poles = board.querySelectorAll<HTMLElement>('.pole-slot')
   const dots = Array.from(list.querySelectorAll<HTMLElement>('.body'))
   const lastSlot = dots.length - 1
   const center = lastSlot / 2

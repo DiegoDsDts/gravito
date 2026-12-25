@@ -242,7 +242,7 @@ main:has(.board) { padding-bottom: 16px }
   box-shadow: 0 0 calc(32px * var(--pull)) color-mix(in srgb, currentColor calc(42% * var(--pull)), transparent);
   transition: scale .28s, box-shadow .22s;
 }
-.board .pole { justify-content: flex-start; text-align: left; min-height: var(--axis) }
+.board .pole { width: fit-content; max-width: 100%; justify-content: flex-start; text-align: left; min-height: var(--axis) }
 #cards {
   display: grid;
   gap: var(--gap);
