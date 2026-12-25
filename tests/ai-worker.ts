@@ -41,13 +41,13 @@ export class GameRoom extends Room {
     const budget = this.env.AI_BUDGET.getByName('deployment') as unknown as DurableObjectStub<AIBudget>
     const mode = await budget.markCall()
     const body = JSON.parse(String(init?.body))
-    const words: string[] = body.input.split('\n')[1].slice(7).split(', ')
+    const words: string[] = body.input.split('\n')[2].slice(7).split(', ')
     const languages: string[] = body.text.format.schema.properties.placements.items.properties.explanations.required
     if (url !== 'https://api.openai.com/v1/responses' || body.store !== false ||
       init?.redirect !== 'manual' || init?.signal === undefined ||
-      !/^Poles: .+, .+\nWords: .+\nLanguages: .+$/.test(body.input) || words.length < 3 || words.length > 9 ||
+      !/^First pole: .+\nLast pole: .+\nWords: .+\nLanguages: .+$/.test(body.input) || words.length < 3 || words.length > 9 ||
       body.text.format.schema.properties.placements.maxItems !== words.length ||
-      !body.instructions.includes(`position ${words.length} most toward the second`))
+      !body.instructions.includes(`Arrange the ${words.length} supplied words`))
       return new Response(null, { status: 400 })
     await new Promise(resolve => setTimeout(resolve, mode === 'slow' ? 3500 : 300))
     if (mode === 'outage') return new Response(null, { status: 503 })

@@ -31,8 +31,9 @@ test('The model determines the request, reservation and measured cost', () => {
 test('Strict schema and plain text use sorted English words and requested languages only', () => {
   const words = [...round.words].reverse()
   const body = JSON.parse(prepare({ ...round, words, languages: ['it'] }, settings)!)
-  assert.equal(body.input, 'Poles: top, bottom\nWords: a, b, c, d, e, f, g\nLanguages: Italian')
+  assert.equal(body.input, 'First pole: top\nLast pole: bottom\nWords: a, b, c, d, e, f, g\nLanguages: Italian')
   assert.doesNotMatch(body.instructions, /gravito|master|game|player|score/i)
+  assert.equal(body.reasoning.effort, 'none')
   assert.equal(body.text.format.strict, true)
   const { placements } = body.text.format.schema.properties
   assert.equal(placements.minItems, 7)
@@ -74,7 +75,7 @@ test('Prompt, schema and response validation agree on the axis and number of wor
       continue
     }
     const body = JSON.parse(request!)
-    assert.ok(body.instructions.includes(`position 1 leans most toward the first pole, position ${count} most toward the second`))
+    assert.ok(body.instructions.includes(`Arrange the ${count} supplied words`))
     const schema = body.text.format.schema.properties.placements
     assert.equal(schema.minItems, count)
     assert.equal(schema.maxItems, count)

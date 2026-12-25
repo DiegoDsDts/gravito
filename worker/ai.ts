@@ -47,18 +47,55 @@ export function enabled(settings: AISettings) {
 }
 
 function instructions(count: number) {
-  return `Rank the ${count} English words along a single axis from the first pole (top) to the second (bottom).
-The input is alphabetical. Ignore its order. Use each word once, preserving its spelling.
+  return `Arrange the ${count} supplied words along a spectrum between
+two poles, using intuitive, imaginative human associations.
 
-Compare each word's association with the top pole relative to the bottom pole.
-Return placements top to bottom: position 1 leans most toward the first pole, position ${count} most toward the second.
-Moving down the list, the relative pull of the first pole must decrease. Place balanced words near the center.
+The first word must have the strongest relative association
+with the first pole. The last must have the strongest relative
+association with the second pole.
 
-Explain the concrete association behind each placement in at most 20 words per requested language.
-Focus on the dominant link, especially near either end. Adjacent words can favor the same pole strongly.
-Mention both poles only for genuinely mixed associations. Never invent a counterargument to justify a rank.
-Use natural, self-contained sentences with the same reasoning across languages. Omit rank numbers and introductions.
-Before answering, check each explanation against its position and correct any reversed or inconsistent placements.`
+Consider all words together. Compare their associations
+relative to one another before deciding their order.
+
+Look beyond literal meanings and semantic similarity.
+Consider everyday situations, emotions, memories, metaphors,
+symbolism, cultural references and imagined scenarios.
+
+When a direct connection is weak, find a plausible,
+creative indirect association. Prefer insightful connections
+that feel natural once explained.
+
+The strongest associations belong near the corresponding
+ends. Words with more balanced associations belong nearer
+the middle.
+
+For each word, express the association that determined
+its placement in a natural, self-contained sentence.
+
+Let the association itself make the direction of the
+placement understandable.
+
+Focus on the dominant association. Mention both poles
+only when their interplay is genuinely meaningful.
+
+Do not explain why a word was not placed closer to a pole.
+Do not justify its numerical rank or compare it explicitly
+with other words.
+
+Never use the absence of an association as an explanation.
+Avoid definitions, generic observations and forced connections.
+
+Before responding, check that the explanations support
+the overall ordering. If two words could exchange positions
+and their explanations would support the order better,
+reconsider their placement.
+
+The input words are alphabetical. Ignore their input order.
+Use every word exactly once, preserving its original spelling.
+
+Provide each explanation in every requested language,
+using at most 20 words per language.
+All language versions must convey the same reasoning.`
 }
 
 function strictObject(properties: Record<string, unknown>) {
@@ -82,7 +119,8 @@ export function prepare(input: RoundInput, settings: AISettings) {
   const body = JSON.stringify({
     model: settings.AI_MODEL ?? defaultModel, instructions: instructions(words.length), store: false, service_tier: 'default',
     reasoning: { effort: 'none' }, max_output_tokens: Math.min(maxOutputTokens, 64 + words.length * (20 + 44 * languages.length)),
-    input: `Poles: ${poles.join(', ')}
+    input: `First pole: ${poles[0]}
+Last pole: ${poles[1]}
 Words: ${words.join(', ')}
 Languages: ${languages.map(code => languageNames[code]).join(', ')}`,
     text: { format: { type: 'json_schema', name: 'associations', strict: true, schema } },
