@@ -43,7 +43,7 @@ A wedding,Un matrimonio,An escape,Una fuga
 A suitcase,Una valigia,An anchor,Un’ancora
 A king,Un re,A beggar,Un mendicante
 A museum,Un museo,A playground,Un parco giochi
-A thunderstorm,Un temporale,A candle,Una candela
+A thunderstorm,Un temporale,A clear sky,Un cielo sereno
 Patience,La pazienza,Haste,La fretta
 A cat,Un gatto,A robot,Un robot
 A stage,Un palco,A confessional,Un confessionale
@@ -67,7 +67,7 @@ An ocean,Un oceano,A locked room,Una stanza chiusa
 A butterfly,Una farfalla,A tank,Un carro armato
 A hospital,Un ospedale,An amusement park,Un luna park
 A scar,Una cicatrice,A footprint in the sand,Un’impronta sulla sabbia
-A treasure,Un tesoro,A weight,Un peso
+A treasure,Un tesoro,A piece of junk,Un rottame
 A monastery,Un monastero,A stadium,Uno stadio
 Shame,La vergogna,Glory,La gloria
 An alarm clock,Una sveglia,A blanket,Una coperta
@@ -85,7 +85,7 @@ A lighthouse,Un faro,A blackout,Un blackout
 An outstretched hand,Una mano tesa,A fist,Un pugno
 A market,Un mercato,A hermitage,Un eremo
 A road,Una strada,A dead end,Un vicolo cieco
-A violin,Un violino,A drum,Un tamburo
+A violin,Un violino,A jackhammer,Un martello pneumatico
 A cloud,Una nuvola,A stone,Una pietra
 A uniform,Una divisa,A carnival costume,Un costume di carnevale
 A clock,Un orologio,A hammock,Un’amaca
@@ -178,7 +178,7 @@ A phone call,Una telefonata,An anonymous letter,Una lettera anonima
 An obstacle course,Una gara a ostacoli,A picnic,Un picnic
 A protest march,Un corteo di protesta,A meditation,Una meditazione
 A flea market,Un mercato delle pulci,A jewelry store,Una gioielleria
-A stained glass window,Una vetrata,A suit of armor,Un’armatura
+A stained glass window,Una vetrata,A concrete slab,Una lastra di cemento
 A freight train,Un treno merci,A skate,Un pattino
 A whistle,Un fischio,A symphony,Una sinfonia
 A detective,Un detective,A magician,Un prestigiatore
@@ -196,7 +196,7 @@ A funeral march,Una marcia funebre,A fanfare,Una fanfara
 A game of chess,Una partita a scacchi,A sandstorm,Una tempesta di sabbia
 A mosaic,Un mosaico,A blank canvas,Una tela intatta
 A black box,Una scatola nera,An open book,Un libro aperto
-A chestnut tree,Un castagno,A satellite dish,Una parabola satellitare
+A chestnut tree,Un castagno,A plastic Christmas tree,Un albero di Natale di plastica
 A vending machine,Un distributore automatico,An artisan,Un artigiano
 Barbed wire,Un filo spinato,A wreath,Una ghirlanda
 Power,Il potere,Submission,La sottomissione
@@ -349,3 +349,30 @@ A rule,Una regola,An exception,Un’eccezione
 A need,Un bisogno,A whim,Un capriccio
 Work,Il lavoro,Play,Il gioco
 Day,Il giorno,Night,La notte
+A candle,Una candela,A searchlight,Un faro di ricerca
+A weight,Un peso,A helium balloon,Un palloncino a elio
+A drum,Un tamburo,A moment of silence,Un attimo di silenzio
+A suit of armor,Un’armatura,A bathrobe,Un accappatoio
+A satellite dish,Una parabola satellitare,A carrier pigeon,Un piccione viaggiatore
+Sticky,Appiccicoso,Slippery,Scivoloso
+Blunt,Smussato,Sharp,Affilato
+Fresh,Fresco,Stale,Stantio
+Reversible,Reversibile,Irreversible,Irreversibile
+Optional,Facoltativo,Mandatory,Obbligatorio
+Handmade,Fatto a mano,Mass-produced,Prodotto in serie
+Repairing,Riparare,Replacing,Sostituire
+Borrowing,Prendere in prestito,Owning,Possedere
+Planning,Pianificare,Improvising,Improvvisare
+Starting,Cominciare,Finishing,Finire
+A traffic jam,Un ingorgo,An empty motorway,Un’autostrada deserta
+Velcro,Il velcro,A bar of wet soap,Una saponetta bagnata
+A drop of oil,Una goccia d’olio,Rust,La ruggine
+A campfire story,Un racconto attorno al fuoco,A spreadsheet,Un foglio di calcolo
+A software update,Un aggiornamento software,A coat of dust,Uno strato di polvere
+A live microphone,Un microfono acceso,A sealed envelope,Una busta sigillata
+An unpaid bill,Un conto da pagare,A receipt,Una ricevuta
+Horizontal,Orizzontale,Vertical,Verticale
+Symmetric,Simmetrico,Asymmetric,Asimmetrico
+Voluntary,Volontario,Forced,Forzato
+Exact,Esatto,Approximate,Approssimativo
+A rehearsal,Una prova generale,A premiere,Una prima
