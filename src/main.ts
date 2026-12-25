@@ -292,10 +292,12 @@ async function introducePoles(board: HTMLElement) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const poles = [...board.querySelectorAll<HTMLElement>('.pole')]
   const bounds = poles.map(pole => pole.getBoundingClientRect())
-  const scale = Math.min(1.55, (document.documentElement.clientWidth - 32) / Math.max(...bounds.map(b => b.width)))
+  const width = Math.max(...bounds.map(b => b.width))
+  const scale = Math.min(1.55, (document.documentElement.clientWidth - 32) / width)
+  const left = (document.documentElement.clientWidth - width * scale) / 2
   const animations = poles.map((pole, i) => {
     const rect = bounds[i]
-    const x = (document.documentElement.clientWidth - rect.width) / 2 - rect.left
+    const x = left - rect.left
     const y = (innerHeight - rect.height) / 2 - rect.top + (i ? 1 : -1) * (rect.height * scale / 2 + 10)
     return pole.animate([
       { transform: `translate(${x}px, ${y}px) scale(${scale})` },
@@ -306,7 +308,17 @@ async function introducePoles(board: HTMLElement) {
     animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: reduced ? 4000 : 4450, duration: reduced ? 0 : 400, fill: 'backwards' }))
   }
+  let lastTap = -Infinity
+  function tap(event: MouseEvent) {
+    if (!board.isConnected || !event.detail) return
+    if (event.timeStamp - lastTap <= 350) {
+      for (const animation of animations) animation.finish()
+    }
+    lastTap = event.timeStamp
+  }
+  document.addEventListener('click', tap, true)
   await Promise.all(animations.map(animation => animation.finished))
+  document.removeEventListener('click', tap, true)
   board.inert = false
 }
 

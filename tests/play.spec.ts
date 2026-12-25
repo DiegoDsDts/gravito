@@ -72,9 +72,11 @@ test('Round intro holds the poles for four seconds before revealing the words', 
   await expect(cards).toHaveCSS('opacity', '0')
   await expect(confirm).toHaveCSS('opacity', '0')
   const initial = await poles.evaluateAll(nodes => nodes.map(node => ({
+    x: node.getBoundingClientRect().left,
     y: node.getBoundingClientRect().top,
     delay: node.getAnimations()[0]?.effect?.getTiming().delay
   })))
+  expect(initial[0].x).toBeCloseTo(initial[1].x, 1)
   expect(initial.map(pole => pole.delay)).toEqual([4000, 4000])
   await waitForSorting(page)
   const finalY = await poles.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
@@ -82,6 +84,21 @@ test('Round intro holds the poles for four seconds before revealing the words', 
   expect(finalY[1]).toBeGreaterThan(initial[1].y)
   await expect(cards).toHaveCSS('opacity', '1')
   await expect(confirm).toHaveCSS('opacity', '1')
+})
+
+test('Double tap skips the round intro', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true })
+  await page.goto('./')
+  await page.locator('#name').fill('Ada')
+  await page.locator('main .primary').click()
+  await page.getByText('Start practice').click()
+  await expect(page.locator('.board[inert]')).toBeVisible()
+  await page.touchscreen.tap(180, 320)
+  await expect(page.locator('#cards')).toHaveCSS('opacity', '0')
+  await page.touchscreen.tap(180, 320)
+  await expect(page.locator('.board:not([inert]) #cards')).toHaveCSS('opacity', '1', { timeout: 1000 })
+  await expect(page.locator('.confirm-order')).toHaveCSS('opacity', '1')
+  await page.close()
 })
 
 async function drag(page: Page) {
