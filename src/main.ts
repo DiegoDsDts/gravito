@@ -90,7 +90,7 @@ function home(error = '', joining = false) {
       <label for="name">${t('Your name')}</label>
       <input id="name" maxlength="18" autocomplete="nickname" placeholder="${t('Enter your name')}" value="${escape(displayName)}" required>
       ${joining ? `<label for="code">${t('Room code')}</label>
-        <input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="564192" title="${t('Enter six digits')}" required value="${escape(code)}">
+        <input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" title="${t('Enter six digits')}" required value="${escape(code)}">
         <button class="primary">${t('Join room')}</button>
         <button type="button" class="back">${t('Back')}</button>` :
         `<button class="primary"><span class="plus" aria-hidden="true"></span>${t('Create a room')}</button>
@@ -424,7 +424,7 @@ function roundReview(s: State, me: string) {
       <div id="recap-controls"></div>
       <div id="interrupt"></div>
     </section>`)
-    roundBoards = new RoundBoards($('.reveal-boards'), s, (position, step) =>
+    roundBoards = new RoundBoards($('.reveal-boards'), s, me, (position, step) =>
       room?.reveal(s.roundId, position, step), item => {
       const panel = $('#ai-explanation')
       panel.hidden = false

@@ -29,10 +29,16 @@ export class RoundBoards {
   private readonly buttons: HTMLButtonElement[]
   private step = 0
 
-  constructor(readonly root: HTMLElement, state: State, onReveal: (position: number, step: number) => void,
+  constructor(readonly root: HTMLElement, state: State, viewerId: string, onReveal: (position: number, step: number) => void,
     private onExplain: (item: RevealedWord) => void) {
     this.roundId = state.roundId
-    const players = [state.players.find(p => p.id === state.master)!, ...state.players.filter(p => p.id !== state.master)]
+    const master = state.players.find(p => p.id === state.master)!
+    const viewer = state.players.find(p => p.id === viewerId && p.id !== state.master)
+    const players = [
+      ...(viewer ? [viewer] : []),
+      master,
+      ...state.players.filter(p => p !== master && p !== viewer),
+    ]
     root.innerHTML = players.map(p => boardMarkup(p.name, p.id === state.master, state.words.length)).join('')
     const columns = root.querySelectorAll<HTMLElement>('.reveal-board')
     this.columns = new Map(players.map((p, i) => [p.id, {
