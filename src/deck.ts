@@ -1,7 +1,18 @@
-import type { Deck } from './engine'
-
 // Each card occupies two adjacent columns. Deck labels never contain commas.
 export type Card = [english: string, italian: string]
+
+export interface Pool {
+  theme: string
+  poles: [string, string]
+  groups: [string[], string[], string[]]
+}
+
+export interface Deck {
+  pools?: Pool[]
+  labels?: ReadonlyMap<string, Card>
+  words: string[]
+  pairs: [string, string][]
+}
 
 function rows(csv: string) {
   return csv.trim().split(/\r?\n/).slice(1)
@@ -27,10 +38,23 @@ export function indexCards(cards: Card[]) {
   return index
 }
 
-export function gameDeck(cards: ReturnType<typeof readDeck>): Deck {
-  return {
-    labels: indexCards([...cards.words, ...cards.pairs.flat()]),
-    words: cards.words.map(([english]) => english),
-    pairs: cards.pairs.map(([a, b]) => [a[0], b[0]]),
-  }
+export function gameDeck(cards: ReturnType<typeof readDeck>, poolCsv: string): Deck {
+  const words = cards.words.map(([english]) => english)
+  const wordSet = new Set(words)
+  const pairs: [string, string][] = cards.pairs.map(([a, b]) => [a[0], b[0]])
+  const pools = rows(poolCsv).map((row): Pool => {
+    const [theme, top, bottom, ...fields] = row.split(',')
+    const poles = pairs.find(([a, b]) => a === top && b === bottom)
+    if (!theme || !poles || fields.length !== 3)
+      throw new Error('Unknown or malformed pool: ' + row)
+    const groups = fields.map(field => field.split('|'))
+    const all = groups.flat()
+    if (groups.some(group => group.length < 3) || new Set(all).size !== all.length ||
+        all.some(word => !wordSet.has(word) || poles.includes(word)))
+      throw new Error('Invalid words for ' + top + ' / ' + bottom)
+    return { poles, theme, groups: [groups[0], groups[1], groups[2]] }
+  })
+  if (!pools.length || new Set(pools.map(pool => pool.poles)).size !== pools.length)
+    throw new Error('Missing or duplicate pools')
+  return { labels: indexCards([...cards.words, ...cards.pairs.flat()]), words, pairs, pools }
 }

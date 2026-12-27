@@ -1,3 +1,6 @@
+import { drawHand, type PastDraw } from './draw'
+import type { Deck } from './deck'
+export type { Deck } from './deck'
 import { defaultCardCount, validName, type State, type Player } from './protocol'
 import { nextReveals } from './reveal-order'
 import { compareNames, distance, pointsFromDistance } from './scoring'
@@ -6,12 +9,6 @@ const comparePlayerNames = new Intl.Collator('en', { sensitivity: 'base' }).comp
 
 export function samePlayerName(a: string, b: string) {
   return comparePlayerNames(a.trim(), b.trim()) === 0
-}
-
-export interface Deck {
-  labels?: ReadonlyMap<string, [string, string]>
-  words: string[]
-  pairs: [string, string][]
 }
 
 function player(name: string): Player {
@@ -24,12 +21,14 @@ function lobby(players: Player[], rounds: number, cardCount = defaultCardCount):
 }
 
 export interface GameSnapshot {
+  history?: PastDraw[]
   state: State
   orders: [string, string[]][]
 }
 
 export class Game {
   state: State
+  private history: PastDraw[]
   private orders: Map<string, string[]>
 
   constructor(name: string, private deck: Deck, saved?: GameSnapshot) {
@@ -38,6 +37,9 @@ export class Game {
     this.state.cardCount ??= defaultCardCount
     this.state.roundScores ??= []
     this.orders = new Map(saved?.orders)
+    this.history = saved?.history ?? []
+    if (!saved?.history && this.state.words.length)
+      this.history.push({ poles: this.state.poles, words: this.state.words })
     if (saved && !this.state.cardLabels) this.setCardLabels()
   }
 
@@ -52,7 +54,7 @@ export class Game {
   }
 
   snapshot(): GameSnapshot {
-    return { state: this.state, orders: [...this.orders] }
+    return { state: this.state, orders: [...this.orders], history: this.history }
   }
 
   join(name: string) {
@@ -85,9 +87,10 @@ export class Game {
     const s = this.state
     if ((s.phase !== 'lobby' && s.phase !== 'results') || s.turn >= s.rounds ||
       s.players.some(p => !p.online)) return
-    const poles = this.drawPoles()
-    const pool = this.deck.words.filter(word => !poles.includes(word))
-    const words = Array.from({ length: s.cardCount }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+    const hand = drawHand(this.deck, s.cardCount, this.history)
+    // Keep a rolling window across rematches in this room, never in the public state.
+    this.history = [...this.history.slice(-29), hand]
+    const { poles, words } = hand
     words.sort(compareNames)
     this.orders.clear()
     s.players.forEach(p => p.ready = false)
@@ -95,11 +98,6 @@ export class Game {
     this.state = { ...s, phase: 'sorting', turn: s.turn + 1, roundId: crypto.randomUUID(),
       master: master.id, poles, words, revealed: [], results: [], summaryShown: false }
     this.setCardLabels()
-  }
-
-  private drawPoles(): [string, string] {
-    const [a, b] = this.deck.pairs[Math.floor(Math.random() * this.deck.pairs.length)]
-    return Math.random() < 0.5 ? [a, b] : [b, a]
   }
 
   submit(id: string, roundId: string, order: string[]) {

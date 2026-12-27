@@ -53,6 +53,12 @@ The room tests use local workerd and SQLite. The AI tests simulate provider resp
 - Cloudflare limits each IP at each location to approximately 20 creations and 120 other connections per minute. Each socket allows 40 commands per 10-second window, excluding automatic pings.
 - `src/engine.ts` controls rounds and `src/scoring.ts` calculates scores. The Worker reads `src/data/words.csv` and `src/data/poles.csv` as plain text. Each word has adjacent English and Italian labels. Each pole pair has two such groups. Keep shared labels consistent across files and avoid embedded commas. The server uses English labels for new rounds. Clients recognize either label so that saved Italian rounds still work.
 
+### Drawing cards
+
+Online rooms and offline practice use the same pools in `src/data/pools.csv`. Each row enables a pair by its two English labels in `poles.csv`. The three word columns contain pipe-separated English keys from `words.csv` for the first side, flexible associations and the second side. Keep each word unique within the row and omit the poles themselves. The theme groups related contrasts for rotation. Archived pairs still supply translations for saved rooms.
+
+The draw takes one word from each group, or two from each side and one flexible word for hands of six or more. Remaining slots are random, with a ceiling of half the hand rounded up per group. Only the Master determines the scoring order. A room tracks its last 30 draws privately across rematches, avoiding recent pairs, the five most recent themes and previously drawn words. If necessary it releases the oldest words first.
+
 ## Deploy to Cloudflare
 
 1. Verify your Cloudflare account. Register a free `workers.dev` subdomain if prompted under **Workers & Pages**. Copy the account ID from **Overview**. The workflow creates the Worker and SQLite classes.
