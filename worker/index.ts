@@ -230,6 +230,7 @@ export class GameRoom extends DurableObject<Env> {
           if (message.permanentAI !== undefined) state.permanentAI = message.permanentAI
           state.rounds = message.rounds
           state.cardCount = message.cardCount
+          if (message.drawMode) state.drawMode = message.drawMode
           break
         case 'summary':
           if (state.phase !== 'results') return

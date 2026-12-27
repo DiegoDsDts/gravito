@@ -1,7 +1,7 @@
 import { drawHand, type PastDraw } from './draw'
 import type { Deck } from './deck'
 export type { Deck } from './deck'
-import { defaultCardCount, validName, type State, type Player } from './protocol'
+import { defaultDrawMode, defaultCardCount, validName, type State, type Player } from './protocol'
 import { nextReveals } from './reveal-order'
 import { compareNames, distance, pointsFromDistance } from './scoring'
 
@@ -15,8 +15,8 @@ function player(name: string): Player {
   return { id: crypto.randomUUID(), name: name.trim(), total: 0, online: true, ready: false }
 }
 
-function lobby(players: Player[], rounds: number, cardCount = defaultCardCount): State {
-  return { players, rounds, cardCount, roundScores: [], permanentAI: false, turn: 0, phase: 'lobby', master: '', roundId: '',
+function lobby(players: Player[], rounds: number, cardCount = defaultCardCount, drawMode = defaultDrawMode): State {
+  return { players, rounds, cardCount, drawMode, roundScores: [], permanentAI: false, turn: 0, phase: 'lobby', master: '', roundId: '',
     poles: ['', ''], words: [], results: [] }
 }
 
@@ -33,7 +33,8 @@ export class Game {
 
   constructor(name: string, private deck: Deck, saved?: GameSnapshot) {
     this.state = saved?.state ?? lobby([player(name)], 5)
-    // Rooms saved before the card selector used the default size.
+    // Keep the previous draw rules for games already in progress.
+    this.state.drawMode ??= saved && this.state.phase !== 'lobby' ? 'close' : defaultDrawMode
     this.state.cardCount ??= defaultCardCount
     this.state.roundScores ??= []
     this.orders = new Map(saved?.orders)
@@ -79,7 +80,7 @@ export class Game {
     this.orders.clear()
     const permanentAI = this.state.permanentAI
     this.state = lobby(this.state.players.filter(p => p.online).map(p =>
-      ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.cardCount)
+      ({ ...p, total: 0, ready: false })), this.state.rounds, this.state.cardCount, this.state.drawMode)
     this.state.permanentAI = !!permanentAI && this.state.players.some(p => p.ai)
   }
 
@@ -87,7 +88,7 @@ export class Game {
     const s = this.state
     if ((s.phase !== 'lobby' && s.phase !== 'results') || s.turn >= s.rounds ||
       s.players.some(p => !p.online)) return
-    const hand = drawHand(this.deck, s.cardCount, this.history)
+    const hand = drawHand(this.deck, s.cardCount, this.history, s.drawMode)
     // Keep a rolling window across rematches in this room, never in the public state.
     this.history = [...this.history.slice(-29), hand]
     const { poles, words } = hand

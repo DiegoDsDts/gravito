@@ -150,6 +150,8 @@ dialog .row button { width: auto; margin: 0 0 0 auto; padding: 12px 24px }
 }
 #copy { font-size: 32px; gap: 15px; margin: 10px auto 26px; color: var(--ink); letter-spacing: .06em; user-select: text }
 select { padding: 6px 12px; margin: 0 0 4px 6px }
+.draw-setting { margin-bottom: 18px; text-align: left }
+.draw-setting small { display: block; line-height: 1.4 }
 .game-settings { margin-bottom: 14px; flex-wrap: wrap }
 .master-option { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; cursor: pointer }
 .person #ai-remove { font-size: 24px; width: 36px; min-height: 40px; margin: -8px -8px -8px 0 }

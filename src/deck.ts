@@ -9,6 +9,7 @@ export interface Pool {
 
 export interface Deck {
   pools?: Pool[]
+  balancedPools?: Pool[]
   labels?: ReadonlyMap<string, Card>
   words: string[]
   pairs: [string, string][]
@@ -38,11 +39,11 @@ export function indexCards(cards: Card[]) {
   return index
 }
 
-export function gameDeck(cards: ReturnType<typeof readDeck>, poolCsv: string): Deck {
+export function gameDeck(cards: ReturnType<typeof readDeck>, poolCsv: string, bridgeCsv: string): Deck {
   const words = cards.words.map(([english]) => english)
   const wordSet = new Set(words)
   const pairs: [string, string][] = cards.pairs.map(([a, b]) => [a[0], b[0]])
-  const pools = rows(poolCsv).map((row): Pool => {
+  const parse = (row: string): Pool => {
     const [theme, top, bottom, ...fields] = row.split(',')
     const poles = pairs.find(([a, b]) => a === top && b === bottom)
     if (!theme || !poles || fields.length !== 3)
@@ -53,8 +54,10 @@ export function gameDeck(cards: ReturnType<typeof readDeck>, poolCsv: string): D
         all.some(word => !wordSet.has(word) || poles.includes(word)))
       throw new Error('Invalid words for ' + top + ' / ' + bottom)
     return { poles, theme, groups: [groups[0], groups[1], groups[2]] }
-  })
-  if (!pools.length || new Set(pools.map(pool => pool.poles)).size !== pools.length)
+  }
+  const pools = rows(poolCsv).map(parse)
+  const balancedPools = pools.concat(rows(bridgeCsv).map(parse))
+  if (!pools.length || new Set(balancedPools.map(pool => pool.poles)).size !== balancedPools.length)
     throw new Error('Missing or duplicate pools')
-  return { labels: indexCards([...cards.words, ...cards.pairs.flat()]), words, pairs, pools }
+  return { labels: indexCards([...cards.words, ...cards.pairs.flat()]), words, pairs, pools, balancedPools }
 }

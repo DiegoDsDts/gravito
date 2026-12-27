@@ -73,8 +73,13 @@ try {
   await guest.receive(m => m.type === 'notice', 'guest host-command rejection')
   host.send({ type: 'configure', roundId: '', rounds: 0, cardCount: 7 })
   await host.receive(m => m.type === 'notice', 'malformed settings rejection')
-  host.send({ type: 'configure', roundId: '', rounds: 1, cardCount: 7 })
-  await state(guest, s => s.rounds === 1 && s.cardCount === 7)
+  const config = { type: 'configure', roundId: '', rounds: 1, cardCount: 7 }
+  guest.send({ ...config, drawMode: 'random' })
+  await guest.receive(m => m.type === 'notice', 'guest draw change rejected')
+  host.send({ ...config, drawMode: 'invalid' })
+  await host.receive(m => m.type === 'notice', 'unknown draw rejected')
+  host.send({ ...config, drawMode: 'close' })
+  await state(guest, s => s.rounds === 1 && s.cardCount === 7 && s.drawMode === 'close')
   host.send({ type: 'next', roundId: '' })
   const { roundId, words } = (await state(host, s => s.phase === 'sorting')).state
 
@@ -103,6 +108,7 @@ try {
   host = client(code, 'Host', 'resume', host.token)
   const recovered = await state(host, s => s.phase === 'revealing')
   assert.equal(recovered.me, hostId)
+  assert.equal(recovered.state.drawMode, 'close')
   assert.equal(recovered.state.roundId, roundId)
   assert.deepEqual(recovered.state.players.map(p => [p.id, p.ready, p.online]), [
     [hostId, true, true], [guestId, true, true],

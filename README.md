@@ -55,9 +55,15 @@ The room tests use local workerd and SQLite. The AI tests simulate provider resp
 
 ### Drawing cards
 
-Online rooms and offline practice use the same pools in `src/data/pools.csv`. Each row enables a pair by its two English labels in `poles.csv`. The three word columns contain pipe-separated English keys from `words.csv` for the first side, flexible associations and the second side. Keep each word unique within the row and omit the poles themselves. The theme groups related contrasts for rotation. Archived pairs still supply translations for saved rooms.
+The host chooses the word draw in the lobby. Guests see the selection in their language. Rematches keep the setting. Offline practice uses Balanced.
 
-The draw takes one word from each group, or two from each side and one flexible word for hands of six or more. Remaining slots are random, with a ceiling of half the hand rounded up per group. Only the Master determines the scoring order. A room tracks its last 30 draws privately across rematches, avoiding recent pairs, the five most recent themes and previously drawn words. If necessary it releases the oldest words first.
+- **Random** draws from all 400 pairs and 800 words without using history. No hand can repeat a word or include its poles.
+- **Balanced** (default) combines the 120 pairs in `src/data/pools.csv` with 120 more in `src/data/bridges.csv`. One word comes from each side, except in three-card hands which use just one randomly selected side. One third of the hand, rounded down, comes from the full word deck. The remaining words come from the flexible group.
+- **Close links** uses only `pools.csv`. Draw one word from each group, or two from each side and one flexible word for six or more cards. Fill the remaining slots from the same pool, with a ceiling of half the hand rounded up per group.
+
+Both curated modes track the last 30 draws privately across rematches, avoiding recent pairs, the five most recent themes and previously drawn words. If necessary the oldest words become available first. Only the Master determines the scoring order.
+
+Each pool row references a pair by its two English labels in `poles.csv`. The three word columns contain pipe-separated English keys from `words.csv` for the first side, flexible associations and the second side. Keep each word unique within the row and omit the poles themselves. The theme groups related contrasts for rotation.
 
 ## Deploy to Cloudflare
 

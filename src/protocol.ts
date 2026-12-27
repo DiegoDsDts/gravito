@@ -5,6 +5,10 @@ export function validLanguage(code: unknown): code is Language {
   return typeof code === 'string' && Object.hasOwn(languageNames, code)
 }
 
+export const drawModes = ['random', 'balanced', 'close'] as const
+export type DrawMode = typeof drawModes[number]
+export const defaultDrawMode: DrawMode = 'balanced'
+
 export const defaultCardCount = 7
 export const minCards = 3
 export const maxCards = 9
@@ -42,6 +46,7 @@ export interface State {
   rounds: number
   permanentAI?: boolean
   cardCount: number
+  drawMode?: DrawMode
   roundScores: number[]
   turn: number
   phase: 'lobby' | 'sorting' | 'revealing' | 'results'
@@ -61,7 +66,7 @@ export type Request =
   | { type: 'leave' }
   | { type: 'ai-add', roundId: string, pin: string }
   | { type: 'ai-remove' | 'ai-retry' | 'ai-abandon', roundId: string }
-  | { type: 'configure', roundId: string, rounds: number, cardCount: number, permanentAI?: boolean }
+  | { type: 'configure', roundId: string, rounds: number, cardCount: number, drawMode?: DrawMode, permanentAI?: boolean }
   | { type: 'next' | 'reset' | 'summary', roundId: string }
   | { type: 'remove', roundId: string, id: string }
 
@@ -89,6 +94,7 @@ export function isRequest(data: unknown): data is Request {
       Number.isInteger(msg.step) && msg.step >= 0 && msg.step < maxCards
     case 'configure': return typeof msg.roundId === 'string' && Number.isInteger(msg.rounds) &&
       msg.rounds >= 1 && msg.rounds <= 30 && validCardCount(msg.cardCount) &&
+      (msg.drawMode === undefined || drawModes.includes(msg.drawMode)) &&
       (msg.permanentAI === undefined || typeof msg.permanentAI === 'boolean')
     case 'next': case 'reset': case 'summary': return typeof msg.roundId === 'string'
     case 'remove': return typeof msg.roundId === 'string' && typeof msg.id === 'string'

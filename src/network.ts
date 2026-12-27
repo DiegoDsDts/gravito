@@ -1,6 +1,6 @@
 import { language } from './i18n'
 import { saveRoom, type SavedRoom } from './session'
-import type { Reply, Request, State } from './protocol'
+import type { DrawMode, Reply, Request, State } from './protocol'
 
 const reconnecting = 'Connection lost. Reconnecting…'
 
@@ -119,8 +119,8 @@ export class Room {
   updateLanguage() {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'language', language }))
   }
-  configure(rounds: number, cardCount: number, permanentAI: boolean) {
-    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, cardCount, permanentAI })
+  configure(rounds: number, cardCount: number, permanentAI: boolean, drawMode: DrawMode) {
+    if (this.state) this.send({ type: 'configure', roundId: this.state.roundId, rounds, cardCount, permanentAI, drawMode })
   }
   addAI(pin: string) { if (this.state) this.send({ type: 'ai-add', roundId: this.state.roundId, pin }) }
   manageAI(type: 'ai-remove' | 'ai-retry' | 'ai-abandon') {

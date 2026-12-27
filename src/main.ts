@@ -14,7 +14,7 @@ import { rankingMarkup } from './ranking'
 import { colorForGap } from './card-colors'
 import { $, escape } from './markup'
 import { forgetRoom, restoreOrder, savedRoom, saveOrder, type SavedRoom } from './session'
-import { minCards, maxCards, validAIPin, validName, validLanguage, type RevealedWord, type State, type Player } from './protocol'
+import { drawModes, defaultDrawMode, type DrawMode, minCards, maxCards, validAIPin, validName, validLanguage, type RevealedWord, type State, type Player } from './protocol'
 
 atmosphere()
 const offlinePractice = $('#offline-practice')
@@ -236,6 +236,13 @@ function lobby(s: State, me: string) {
   else if (bot && !s.aiAvailable) hint = t('GravitAI is unavailable. You can remove it from the room.')
   else if (!canStart) hint = t('Waiting for the other players…')
   else if (solo) hint = t('Solo practice without scoring.')
+  const mode = s.drawMode ?? defaultDrawMode
+  const labels = { random: t('Random'), balanced: t('Balanced'), close: t('Close links') }
+  const hints = {
+    random: t('Any word can appear with any pair of poles.'),
+    balanced: t('A few clear links, more room for interpretation.'),
+    close: t('All words are chosen for the two poles.'),
+  }
   const setting = (id: string, label: string, value: number, min: number, max: number) =>
     `<label>${label} ${host ? `<select id="${id}" aria-label="${label}">${Array.from({ length: max - min + 1 }, (_, i) =>
       `<option ${i + min === value ? 'selected' : ''}>${i + min}</option>`).join('')}</select>` : value}</label>`
@@ -247,6 +254,11 @@ function lobby(s: State, me: string) {
     <div class="row game-settings">
       ${setting('round-count', t('Rounds'), s.rounds, 1, 30)}
       ${setting('card-count', t('Cards'), s.cardCount, minCards, maxCards)}
+    </div>
+    <div class="draw-setting">
+      <label class="row">${t('Word draw')} ${host ? `<select id="draw-mode" aria-describedby="draw-hint">${drawModes.map(key =>
+        `<option value="${key}" ${key === mode ? 'selected' : ''}>${labels[key]}</option>`).join('')}</select>` : labels[mode]}</label>
+      <small id="draw-hint">${hints[mode]}</small>
     </div>
     <div class="row"><b>${t('Players')} (${s.players.length})</b></div>
     ${s.players.map((p, i) => `<div class="row person">
@@ -267,9 +279,10 @@ function lobby(s: State, me: string) {
     const rounds = $<HTMLSelectElement>('#round-count')
     const count = $<HTMLSelectElement>('#card-count')
     const permanent = main.querySelector<HTMLInputElement>('#permanent-ai')
-    const configure = () => room?.configure(+rounds.value, +count.value, !!permanent?.checked)
+    const draw = $<HTMLSelectElement>('#draw-mode')
+    const configure = () => room?.configure(+rounds.value, +count.value, !!permanent?.checked, draw.value as DrawMode)
     if (permanent) permanent.onchange = configure
-    rounds.onchange = count.onchange = configure
+    rounds.onchange = count.onchange = draw.onchange = configure
     $('main .primary').onclick = () => room?.next()
     const add = main.querySelector<HTMLButtonElement>('#ai-add')
     if (add) {
@@ -550,7 +563,7 @@ function render(state: State, me: string) {
   if (state.phase === 'lobby') {
     const focused = document.activeElement?.id
     lobby(state, me)
-    if (focused === 'round-count' || focused === 'card-count' || focused === 'permanent-ai')
+    if (focused === 'round-count' || focused === 'card-count' || focused === 'draw-mode' || focused === 'permanent-ai')
       document.getElementById(focused)?.focus({ preventScroll: true })
     return
   }

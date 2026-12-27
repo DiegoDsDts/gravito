@@ -1,6 +1,13 @@
 import { validLanguage, type Language } from './protocol'
 
 const italian = {
+  'Word draw': 'Pesca',
+  'Random': 'Casuale',
+  'Balanced': 'Equilibrata',
+  'Close links': 'Affine',
+  'Any word can appear with any pair of poles.': 'Tutte le parole e tutti i poli, a caso.',
+  'A few clear links, more room for interpretation.': 'Qualche legame chiaro, più spazio alle interpretazioni.',
+  'All words are chosen for the two poles.': 'Tutte le parole sono scelte in base ai poli.',
   'Cards': 'Carte',
   'Always Master': 'Sempre Master',
   'GravitAI explanations': 'Spiegazioni di GravitAI',
