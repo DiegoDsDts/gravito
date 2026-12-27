@@ -66,7 +66,8 @@ input::placeholder { color: #9394a1 }
   .primary:enabled:hover { background-color: #d3ddff; transform: translateY(-2px) }
 }
 #settings-open, #help { display: flex; align-items: center; justify-content: center; gap: 8px }
-#settings-open { width: 44px; padding: 0; border-radius: 50% }
+#settings-open, html:not(.in-room) #help { width: 44px; padding: 0; border-radius: 50% }
+html:not(.in-room) #help span { display: none }
 html:not(.in-room) #settings-open, html:not(.in-room) #help {
   background: #13141bc9;
   border: 1px solid #ffffff30;
@@ -640,7 +641,6 @@ button.affinity { display: grid; width: 100%; gap: 7px; text-align: center; over
   .in-room #ranking-open:not([hidden]) { min-width: 28px }
   .in-room #brand:has(.logo) { font-size: 17px }
   .in-room #room-code { letter-spacing: 0 }
-  html:not(.in-room) #help span { display: none }
 }
 :root.light {
   color-scheme: light;

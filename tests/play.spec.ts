@@ -154,15 +154,22 @@ for (const count of [2,3,4]) {
         await page.getByRole('button', { name: 'Confirm', exact: true }).click()
       }
       const master = pages[turn]
-      for (const page of pages) {
+      for (const [i, page] of pages.entries()) {
         await expect(page.locator('.reveal-card')).toHaveCount(count * 7)
+        const firstBoards = page.locator('.reveal-board .board-player b')
+        await expect(firstBoards.first()).toHaveText(names[i])
+        if (i !== turn) {
+          await expect(firstBoards.nth(1)).toHaveText(names[turn])
+          await expect(page.locator('.reveal-board').first()).toBeInViewport({ ratio: 0.99 })
+          await expect(page.locator('.is-master')).toBeInViewport({ ratio: 0.99 })
+        }
         await expect(page.locator('.card-front').filter({ hasText: /./ })).toHaveCount(0)
         await expect(page.locator('.reveal-action:visible')).toHaveCount(page === master ? 1 : 0)
       }
-      const boards = host.locator('.reveal-boards')
       if (count > 2) {
+        const boards = master.locator('.reveal-boards')
         await boards.evaluate(el => { el.scrollLeft = el.scrollWidth })
-        const masterBoard = host.locator('.is-master')
+        const masterBoard = master.locator('.is-master')
         const viewport = (await boards.boundingBox())!
         expect((await masterBoard.boundingBox())!.x).toBeCloseTo(viewport.x, 0)
         expect(await boards.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)

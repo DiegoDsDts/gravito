@@ -97,7 +97,7 @@ export function attraction(list: HTMLElement) {
       c.globalAlpha = Math.min(1, g.phase * 9, t * 12) * (.22 + .38 * g.width) * (light ? 1.12 : 1)
       c.fillStyle = py < middle ? cool : warm
       c.beginPath()
-      c.arc(axis + px, py, g.size * (1 + .25 * pull), 0, Math.PI * 2)
+      c.arc(axis + px, py, g.size * 1.2 * (1 + .25 * pull), 0, Math.PI * 2)
       c.fill()
     }
   }
